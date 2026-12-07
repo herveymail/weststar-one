@@ -402,6 +402,12 @@ document.body.addEventListener('click', (e) => {
   });
 })();
 
+// <button data-confirm="…">: ask before that button submits its form (for forms with more than one action).
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('button[data-confirm]');
+  if (b && !window.confirm(b.dataset.confirm)) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+
 // <form data-confirm="Are you sure?">: ask before submitting.
 document.addEventListener('submit', (e) => {
   const f = e.target;

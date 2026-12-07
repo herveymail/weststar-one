@@ -11,6 +11,7 @@
   <a class="btn" href="/billing/{{ kind }}/{{ doc.pk }}/pdf/">{% icon "download" 16 %}PDF</a>
   <button class="btn" type="button" data-print>{% icon "print" 16 %}Print</button>
   {% if can_edit and kind == "invoice" and balance > 0 %}<button class="btn" hx-get="/m/payments/new/?invoice_id={{ doc.pk }}" hx-target="#modal">Record payment</button>{% endif %}
+  {% if can_edit and kind == "invoice" and doc.status == "Draft" %}<form method="post" action="/billing/invoice/{{ doc.pk }}/delete/" style="display:inline">{% csrf_token %}<button class="btn danger" data-confirm="Delete draft {{ doc.number }}? Any ticket time, mileage and parts on it go back to Ready to bill. This can't be undone.">Delete draft</button></form>{% endif %}
   {% if can_edit and doc.status != "Void" %}<a class="btn primary" href="/billing/{{ kind }}/{{ doc.pk }}/send/">{% icon "send" 16 %}{% if doc.status == "Draft" %}Send{% else %}Send again{% endif %}</a>{% endif %}
 </div>
 <div class="doc-layout">

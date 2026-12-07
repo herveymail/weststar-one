@@ -65,7 +65,8 @@ def test_ready_to_bill_creates_one_draft_per_client(client, staff, bf):
     # nothing is billed twice
     client.post("/billing/ready/", {"action": "create", "client": [bf.pk]})
     assert Invoice.objects.filter(client=bf).count() == 1
-    assert b"Managed Co" in client.get("/billing/ready/").content and b"Break Fix Co" not in client.get("/billing/ready/").content
+    from apps.billing import ready
+    assert [g["client"].name for g in ready.collect()] == ["Managed Co"] and b"Managed Co" in client.get("/billing/ready/").content
     client.post("/billing/ready/", {"action": "nocharge", "client": managed.pk})
     assert b"Nothing waiting" in client.get("/billing/ready/").content
 
@@ -75,7 +76,7 @@ def test_send_all_new_drafts(client, staff, bf, monkeypatch):
     client.post("/billing/ready/", {"action": "create", "client": [bf.pk]})
     inv = Invoice.objects.get(client=bf)
     page = client.get(f"/billing/ready/?made={inv.pk}")
-    assert b"New drafts" in page.content and b"bo@bf.test" in page.content
+    assert b"Draft invoices from tickets" in page.content and b"bo@bf.test" in page.content and b">New<" in page.content
     sent = []
     monkeypatch.setattr(mail, "send", lambda to, subject, tpl, ctx, **kw: sent.append((to, tpl, ctx["link"], bool(kw.get("attachments")))) or True)
     client.post("/billing/ready/", {"action": "send", "inv": [inv.pk]})
@@ -130,3 +131,35 @@ def test_reminders(bf, monkeypatch):
     reminders.run(noon)
     assert sent == []
     assert soon.pk
+
+
+def test_delete_draft_invoices_made_from_tickets(client, staff, bf):
+    """Ready to bill › Delete ticked drafts, and Invoice › Delete draft: the draft goes, the ticket time comes back."""
+    from apps.billing import ready
+    from apps.billing.models import Payment
+    web, u, TODAY = client, staff, timezone.localdate()
+    other = Client.objects.create(name="Second Co", plan="Break/fix", hourly_rate=Decimal("100"))
+    _work(bf, u, 60)
+    _work(other, u, 30)
+    made = ready.create_drafts([bf.pk, other.pk], TODAY)
+    assert len(made) == 2 and not ready.collect(TODAY)
+    page = web.get("/billing/ready/").content.decode()            # drafts show even without ?made=
+    assert "Draft invoices from tickets" in page and made[0].number in page and made[1].number in page and "Delete ticked drafts" in page
+    web.post("/billing/ready/", {"action": "delete", "inv": [made[0].pk]})
+    assert not Invoice.objects.filter(pk=made[0].pk).exists() and not InvoiceLine.objects.filter(invoice_id=made[0].pk).exists()
+    assert [g["client"].pk for g in ready.collect(TODAY)] == [made[0].client_id]      # that client's time is waiting again
+    # from the invoice page
+    assert "Delete draft" in web.get(f"/billing/invoice/{made[1].pk}/").content.decode()
+    r = web.post(f"/billing/invoice/{made[1].pk}/delete/")
+    assert r["Location"] == "/billing/ready/" and not Invoice.objects.filter(pk=made[1].pk).exists() and len(ready.collect(TODAY)) == 2
+    # it can be billed again, and a sent or paid invoice is never deleted this way
+    again = ready.create_drafts([bf.pk], TODAY)[0]
+    Invoice.objects.filter(pk=again.pk).update(status="Sent")
+    web.post("/billing/ready/", {"action": "delete", "inv": [again.pk]})
+    web.post(f"/billing/invoice/{again.pk}/delete/")
+    assert Invoice.objects.filter(pk=again.pk).exists() and "Delete draft" not in web.get(f"/billing/invoice/{again.pk}/").content.decode()
+    Invoice.objects.filter(pk=again.pk).update(status="Draft")
+    Payment.objects.create(invoice=again, amount=Decimal("5"), paid_on=TODAY)
+    Invoice.objects.filter(pk=again.pk).update(status="Draft")
+    web.post("/billing/ready/", {"action": "delete", "inv": [again.pk]})
+    assert Invoice.objects.filter(pk=again.pk).exists()

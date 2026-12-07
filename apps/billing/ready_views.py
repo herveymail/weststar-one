@@ -45,6 +45,19 @@ def ready_page(request):
             audit(request, "update", "client", int(request.POST["client"]), f"Marked {n} unbilled item(s) no charge", area="billing")
             messages.success(request, f"Marked {n} item{'s' if n != 1 else ''} as no charge.")
             return redirect(f"/billing/ready/?through={through}")
+        if a == "delete":
+            deleted, refused = ready.delete_drafts([int(x) for x in request.POST.getlist("inv") if x.isdigit()])
+            for number, client, total, n in deleted:
+                audit(request, "delete", "invoice", 0, f"Deleted draft {number} ({client}, {total}); {n} item(s) back in Ready to bill", area="billing")
+            if deleted:
+                back = sum(d[3] for d in deleted)
+                messages.success(request, f"Deleted {len(deleted)} draft invoice{'s' if len(deleted) != 1 else ''}: {', '.join(d[0] for d in deleted)}. "
+                                          f"{back} item{'s' if back != 1 else ''} of time, mileage and parts {'are' if back != 1 else 'is'} back in the list below.")
+            for number, why in refused:
+                messages.error(request, f"{number} was not deleted: {why}.")
+            if not deleted and not refused:
+                messages.error(request, "Tick at least one draft to delete.")
+            return redirect("/billing/ready/")
         if a == "send":
             from .payments import _billing_people
             from .documents import default_message, default_subject
@@ -61,9 +74,10 @@ def ready_page(request):
             if skipped:
                 messages.error(request, f"Not sent (no billing email or email failed): {', '.join(skipped)}. Open them to send by hand.")
             return redirect("/billing/ready/")
-    made = []
-    if request.GET.get("made"):
-        made = list(Invoice.objects.filter(pk__in=[int(x) for x in request.GET["made"].split(",") if x.isdigit()]).select_related("client"))
+    new = {int(x) for x in request.GET.get("made", "").split(",") if x.isdigit()}
+    made = list(ready.ticket_drafts())   # every unsent draft made from tickets, not only the ones just created
+    for inv in made:
+        inv.is_new = inv.pk in new
     groups = ready.collect(through)
     from .payments import _billing_people
     for g in groups:
@@ -74,6 +88,21 @@ def ready_page(request):
         "groups": groups, "through": through, "made": made, "can_edit": can_bill(request.user, "edit"),
         "total": sum(g["total"] for g in groups if g["preselect"]), "mail_ok": mail.configured(),
     })
+
+
+@login_required
+def invoice_delete(request, pk):
+    """Invoice page › Delete draft."""
+    if request.method != "POST" or not can_bill(request.user, "edit"):
+        raise PermissionDenied
+    deleted, refused = ready.delete_drafts([pk])
+    for number, client, total, n in deleted:
+        audit(request, "delete", "invoice", 0, f"Deleted draft {number} ({client}, {total}); {n} item(s) back in Ready to bill", area="billing")
+        messages.success(request, f"Deleted draft {number}." + (f" {n} item{'s' if n != 1 else ''} of ticket time, mileage and parts went back to Ready to bill." if n else ""))
+        return redirect("/billing/ready/" if n else "/m/invoices/")
+    for number, why in refused:
+        messages.error(request, f"{number} was not deleted: {why}.")
+    return redirect(f"/billing/invoice/{pk}/" if refused else "/m/invoices/")
 
 
 def can_bill(user, level):

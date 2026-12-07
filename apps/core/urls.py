@@ -106,6 +106,7 @@ urlpatterns = [
     path("sign/<str:token>/", sign_views.contract_page, name="contract_public"),
     path("sign/<str:token>/pdf/", sign_views.contract_pdf, name="contract_public_pdf"),
     path("billing/ready/", ready_views.ready_page, name="ready_to_bill"),
+    path("billing/invoice/<int:pk>/delete/", ready_views.invoice_delete, name="invoice_delete"),
     path("billing/ar/", ar_views.ar_page, name="receivables"),
     path("billing/ar/statement/<int:client_id>/", ar_views.statement, name="statement"),
     path("billing/contract/build/", cbv.build, name="contract_build"),

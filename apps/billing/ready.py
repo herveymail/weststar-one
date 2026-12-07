@@ -137,3 +137,37 @@ def no_charge(client_id, through) -> int:
     n = TimeEntry.objects.filter(ticket__client_id=client_id, billable=True, invoice__isnull=True, work_date__lte=through).update(billable=False)
     n += MileageTrip.objects.filter(client_id=client_id, billable=True, invoice__isnull=True, trip_date__lte=through).update(billable=False)
     return n
+
+
+def ticket_drafts():
+    """Draft invoices that carry ticket time, mileage or sign-off parts (made here, not sent yet)."""
+    from django.db.models import Exists, OuterRef
+
+    from apps.helpdesk.models import TicketSignoff, TimeEntry
+    from apps.tools.models import MileageTrip
+
+    from .models import Invoice
+    linked = (Exists(TimeEntry.objects.filter(invoice=OuterRef("pk"))) | Exists(MileageTrip.objects.filter(invoice=OuterRef("pk")))
+              | Exists(TicketSignoff.objects.filter(invoice=OuterRef("pk"))))
+    return Invoice.objects.filter(status="Draft", archived_at__isnull=True).filter(linked).select_related("client").order_by("client__name", "-id")
+
+
+def delete_drafts(invoice_ids) -> tuple[list, list]:
+    """Delete draft invoices for good and put their ticket time, mileage and parts back in Ready to bill.
+
+    Only drafts: nothing was sent to the client and no money was recorded, so there is nothing to keep. A sent invoice
+    is voided instead (Edit › Status › Void), which keeps the record. Returns (deleted, refused) as lists of
+    (number, client name, total, items put back) / (number, why)."""
+    from .models import Invoice
+    deleted, refused = [], []
+    with transaction.atomic():
+        for inv in Invoice.objects.select_for_update().filter(pk__in=list(invoice_ids)).select_related("client"):
+            if inv.status != "Draft":
+                refused.append((inv.number, f"it is {inv.status}, not a draft — void it instead"))
+            elif inv.payments.exists():
+                refused.append((inv.number, "it has a payment on it"))
+            else:
+                n = inv.release_work()
+                deleted.append((inv.number, inv.client.name if inv.client_id else "", inv.total, n))
+                inv.delete()
+    return deleted, refused
