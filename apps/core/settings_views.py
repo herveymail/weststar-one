@@ -237,6 +237,13 @@ def settings_page(request, page):
         ctx["outbox"] = OutboxEmail.objects.only("status", "to", "subject", "tries", "last_error", "created_at", "sent_at").order_by("-created_at")[:30]
         ctx["smtp2go_refused"] = Setting.get("email.smtp2go_refused", "")
         ctx["outbox_failed"] = OutboxEmail.objects.filter(status="failed").count()
+    if item[0] == "gdrive":
+        from apps.billing import drive_backup
+
+        from . import gdrive
+        ctx.update(drive_connected=gdrive.connected(), drive_address=gdrive.address(), drive_redirect=gdrive.redirect_uri(), drive_waiting=drive_backup.waiting().count(),
+                   drive_saved=drive_backup.Contract.objects.filter(drive_saved_at__isnull=False).count(), drive_last=Setting.get("drive.last_saved", ""),
+                   drive_error=Setting.get("drive.last_error", ""))
     if item[0] == "payments":
         ctx.update(_stripe_guide(request))
     if item[0] == "signin":
@@ -374,6 +381,32 @@ def _jobs():
 
 
 @login_required
+def gdrive_connect(request):
+    """Settings › Google Drive backup: connect, disconnect, back up now."""
+    from apps.billing import drive_backup
+
+    from . import gdrive
+    if not can(request.user, "admin", "manage") or request.method != "POST":
+        raise PermissionDenied
+    action = request.POST.get("action", "connect")
+    if action == "disconnect":
+        gdrive.disconnect()
+        audit(request, "settings", "settings", "gdrive", "Disconnected Google Drive", area="admin")
+        messages.success(request, "Google Drive disconnected. Copies already in Drive stay there.")
+    elif action == "run":
+        if request.POST.get("all"):
+            drive_backup.Contract.objects.filter(drive_saved_at__isnull=False).update(drive_saved_at=None)
+        out = drive_backup.run(limit=200)
+        (messages.error if "stopped" in out or out == "off" else messages.success)(request, "Google Drive isn't connected, or the copy is switched off." if out == "off" else f"Google Drive: {out}.")
+    else:
+        try:
+            return redirect(gdrive.start(request.session, hint=request.user.email))
+        except gdrive.DriveError as e:
+            messages.error(request, str(e))
+    return redirect("/settings/gdrive/")
+
+
+@login_required
 def gmail_connect(request):
     """Settings › Email sending › Connect Google mailbox (and the return from Google)."""
     from . import gmail
@@ -390,6 +423,16 @@ def gmail_connect(request):
         except gmail.GmailError as e:
             messages.error(request, str(e))
             return redirect("/settings/email/")
+    from . import gdrive
+    if gdrive.is_ours(request.GET):  # the return from Google for the Drive connection uses the same address
+        try:
+            addr = gdrive.finish(request.session, request.GET)
+        except Exception as e:  # noqa: BLE001 — shown to the admin in plain words
+            messages.error(request, str(e))
+            return redirect("/settings/gdrive/")
+        audit(request, "settings", "settings", "gdrive", f"Connected Google Drive ({addr}) for contract backups", area="admin")
+        messages.success(request, f"Connected the Google Drive of {addr}. Signed contracts will be copied there within a few minutes of signing.")
+        return redirect("/settings/gdrive/")
     try:
         addr = gmail.finish(request.session, request.GET)
     except Exception as e:  # noqa: BLE001 — shown to the admin in plain words

@@ -128,6 +128,8 @@ SETTINGS = [
             H("Automatic first response", "Emails new email and portal tickets a helpful first reply with things to try"), ("ai.first_response", "Send an automatic first response", B), ("ai.first_response_when", "When", SEL, ["always", "after_hours"]), ("ai.first_response_skip", "Never for tickets mentioning", T)]),
         ("jobs", "Scheduled jobs", "Background jobs and when they last ran", "jobs"),
         ("backups", "Backups", "Back up now, nightly backups, download and restore", "backups"),
+        ("gdrive", "Google Drive backup", "Keep a copy of every signed contract in your Google Drive", [("drive.contracts_enabled", "Save a copy of every signed contract to Google Drive", B),
+            ("drive.folder", "Folder name in Drive (each client gets their own folder inside it)", T)]),
         ("offsite", "Backup schedule & off-site copy", "Nightly time, how long to keep them, and Wasabi / S3", [("backup.nightly", "Back up automatically every night", B), ("backup.hour", "Nightly backup hour (0–23, office time)", I), ("backup.keep_days", "Keep backups for (days)", I), H("Off-site copy", "Every backup is also copied here when filled in. Wasabi endpoint e.g. s3.us-west-1.wasabisys.com."), ("backup.s3_endpoint", "Endpoint", T), ("backup.s3_region", "Region", T), ("backup.s3_bucket", "Bucket", T), ("backup.s3_prefix", "Folder", T), ("backup.s3_key", "Access key", S), ("backup.s3_secret", "Secret key", S)]),
     ]),
     ("system", "Security & system", "Keep the app safe, backed up and up to date", [
@@ -151,7 +153,7 @@ DEFAULTS = {
     "portal.show_policies": "true", "portal.show_assets": "true", "portal.show_kb": "true", "portal.show_messages": "true",
     "tickets.email_ack": "true", "tickets.staff_alert": "true", "legal.liability_months": "12", "legal.cancel_email": "chervey@weststarmsp.com", "legal.transition_rate": "175", "legal.entities": "Weststar MSP Arizona and Weststar MSP Texas", "legal.baa_breach_days": "10", "tickets.sla_business_hours": "true", "tickets.sla_critical_247": "true", "tickets.show_hours": "true", "tickets.require_hours": "true", "tickets.staff_alert_replies": "true", "tickets.staff_alert_which": "client", "tickets.staff_alert_roles": "admin, manager, help_desk, tech", "tickets.staff_alert_monitoring": "true", "tickets.email_on_close": "true", "tickets.auto_add_contacts": "true", "tickets.email_priority": "Medium",
     "chat.notify_new_ticket": "true", "chat.notify_client_replies": "true", "email.imap_host": "imap.gmail.com", "email.imap_port": "993",
-    "email.imap_folder": "INBOX", "email.smtp_host": "smtp.gmail.com", "email.smtp_port": "587", "email.fetch_enabled": "false",
+    "email.imap_folder": "INBOX", "drive.contracts_enabled": "true", "drive.folder": "Weststar ONE - Signed contracts", "email.smtp_host": "smtp.gmail.com", "email.smtp_port": "587", "email.fetch_enabled": "false",
     "email.provider": "Gmail / SMTP", "autopay.enabled": "true", "autopay.timing": "immediate", "autopay.retry_days": "3", "autopay.max_attempts": "4",
     "tickets.email_new_subject": "[{number}] {subject}", "billing.late_fee_repeat": "true", "tickets.signoff_breakfix_required": "true", "ai.triage": "true", "ai.suggest": "true", "ai.summary": "true", "ai.first_response": "false",
     "ai.first_response_when": "always", "google.counts_as_2fa": "yes", "security.idle_minutes": "30", "tech.stay_days": "7", "security.password_login": "everyone",

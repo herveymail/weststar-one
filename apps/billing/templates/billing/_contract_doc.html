@@ -37,7 +37,8 @@
   </div>
   {% if signature %}<div class="cd-record"><p class="cd-label">Electronic signature record</p>
     Signed by <b>{{ signature.signed_name }}</b>{% if signature.signed_title %}, {{ signature.signed_title }}{% endif %}, for {{ client.name }}<br>
-    When: {{ signature.created_at|date:"F j, Y, g:i:s A T" }}{% if signature.ip %} · From IP address {{ signature.ip }}{% endif %}<br>
+    When: {{ signature.created_at|date:"F j, Y, g:i:s A T" }}<br>
+    IP address: {% if signature.ip %}<b>{{ signature.ip }}</b>{% else %}not recorded{% endif %}{% if signature.device %} · Device: {{ signature.device }}{% endif %}<br>
     How: {% if signature.portal_user %}signed in to the client portal as {{ signature.portal_user.email }}{% else %}private signing link emailed by {{ co.name }}{% endif %}; the signer typed their name and confirmed they had read the agreement and were authorized to sign<br>
     Fingerprint of the signed text (SHA-256): <span class="cd-mono">{{ signature.content_hash }}</span>{% if for_pdf %}<br>
     {% if intact %}This document matches the text that was signed.{% else %}<b>Warning: this document's text differs from the text that was signed.</b>{% endif %}{% endif %}</div>{% endif %}

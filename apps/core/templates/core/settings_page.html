@@ -102,6 +102,22 @@
   </fieldset>
   {% if can_manage %}<div class="set-foot"><button class="btn primary">Save changes</button><span class="small muted">Fields with a {% icon "lock" 12 %} are stored encrypted and never shown again.</span></div>{% else %}<p class="small muted">You can view these settings. Only admins can change them.</p>{% endif %}
 </form>
+{% if item.0 == "gdrive" and can_manage %}
+<section class="card pad stack set-extra">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="flex:1">Google Drive</h2>
+    {% if drive_connected %}<span class="pill good">Connected: {{ drive_address }}</span>{% else %}<span class="pill">Not connected</span>{% endif %}</div>
+  <p style="margin:0">When a client signs a contract, a PDF of it is saved to this Google Drive within about five minutes: the agreement, both signatures and the signature record (who signed, when, their IP address and device). Each client gets their own folder. Weststar ONE can only see the files and folders it creates there — nothing else in the Drive.</p>
+  {% if drive_error %}<div class="banner bad" style="margin:0">Last problem — {{ drive_error }}</div>{% endif %}
+  {% if drive_connected %}<p style="margin:0"><b>{{ drive_saved }}</b> signed contract{{ drive_saved|pluralize }} in Drive{% if drive_waiting %}, <b>{{ drive_waiting }}</b> waiting to be copied{% endif %}{% if drive_last %} · last copied {{ drive_last }}{% endif %}.</p>{% endif %}
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <form method="post" action="/settings/gdrive/connect/">{% csrf_token %}<button class="btn primary">{% if drive_connected %}Reconnect{% else %}Connect Google Drive{% endif %}</button></form>
+    {% if drive_connected %}
+    <form method="post" action="/settings/gdrive/connect/">{% csrf_token %}<input type="hidden" name="action" value="run"><button class="btn">Copy waiting contracts now</button></form>
+    <form method="post" action="/settings/gdrive/connect/">{% csrf_token %}<input type="hidden" name="action" value="run"><input type="hidden" name="all" value="1"><button class="btn" title="Saves every signed contract again, replacing the copies already in Drive">Copy all signed contracts again</button></form>
+    <form method="post" action="/settings/gdrive/connect/">{% csrf_token %}<input type="hidden" name="action" value="disconnect"><button class="btn danger">Disconnect</button></form>{% endif %}</div>
+  <p class="small muted" style="margin:0">One-time Google Cloud setup (same project and OAuth client as staff sign-in): <b>1.</b> APIs &amp; Services › Library › <b>Google Drive API</b> › Enable. <b>2.</b> Credentials › your OAuth client › make sure this Authorized redirect URI is listed (it is the same one the Google mailbox uses): <code>{{ drive_redirect }}</code>. <b>3.</b> Click Connect and sign in with the Google account whose Drive should hold the copies.</p>
+</section>
+{% endif %}
 {% if item.0 == "email" and can_manage %}
 <section class="card pad stack set-extra">
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="flex:1">Google mailbox</h2>

@@ -486,10 +486,12 @@ def contract(request, pk):
             error = "Type your full name and tick the box to sign."
         else:
             with transaction.atomic():
-                ContractSignature.objects.create(contract=c, portal_user=pu, signed_name=name, signed_title=title, content_hash=_contract_hash(c), ip=client_ip(request))
+                ContractSignature.objects.create(contract=c, portal_user=pu, signed_name=name, signed_title=title, content_hash=_contract_hash(c), ip=client_ip(request),
+                                                 user_agent=request.META.get("HTTP_USER_AGENT", "")[:300])
                 Contract.objects.filter(pk=c.pk).update(status="Active", start_date=c.start_date or timezone.localdate(), updated_at=timezone.now())
-            audit(None, "contract_signed", "contracts", c.pk, f"{name} signed {c} in the portal", area="billing")
-            _notify_staff(f"Contract signed: {c}", f"Signed by {name}{', ' + title if title else ''} ({pu.client.name})", f"/m/contracts/{c.pk}/")
+            ip = client_ip(request)
+            audit(request, "contract_signed", "contracts", c.pk, f"{name} signed {c} in the portal as {pu.email} from IP {ip or 'unknown'}", area="billing", user=None)
+            _notify_staff(f"Contract signed: {c}", f"Signed by {name}{', ' + title if title else ''} ({pu.client.name}) from IP address {ip or 'unknown'}", f"/m/contracts/{c.pk}/")
             return redirect(f"/client-portal/contracts/{c.pk}/")
     from apps.billing.contract_views import doc_context
     return render(request, "portal/contract.html", {**doc_context(c), **_ctx(request, c=c, error=error, signature=c.signatures.order_by("-created_at").first())})

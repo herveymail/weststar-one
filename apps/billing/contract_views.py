@@ -238,7 +238,8 @@ def page(request, pk):
     if not can(request.user, "billing"):
         raise PermissionDenied
     c = get_object_or_404(Contract.objects.select_related("client", "msa"), pk=pk)
-    return render(request, "billing/contract_page.html", {**doc_context(c), "link": contract_link(c) if c.status != "Cancelled" else "",
+    from . import drive_backup
+    return render(request, "billing/contract_page.html", {**doc_context(c), "drive_on": drive_backup.enabled(), "link": contract_link(c) if c.status != "Cancelled" else "",
                                                           "kind_name": KIND_NAMES.get(c.type, c.type),
                                                           "can_bill": c.type == "Managed" and c.built and c.status == "Active" and can(request.user, "billing", "edit"),
                                                           "bill_todo": (not c.recurring_id and builder.monthly_total(c) > 0) or (not c.setup_invoice_id and bool(c.setup_fee)),
@@ -298,3 +299,25 @@ def pdf(request, pk):
     if not can(request.user, "billing"):
         raise PermissionDenied
     return pdf_response(get_object_or_404(Contract.objects.select_related("client"), pk=pk))
+
+
+@login_required
+def drive(request, pk):
+    """Save this signed agreement to Google Drive now (it would be copied within a few minutes anyway)."""
+    from apps.core import gdrive
+
+    from . import drive_backup
+    if not can(request.user, "billing", "edit") or request.method != "POST":
+        raise PermissionDenied
+    c = get_object_or_404(Contract.objects.select_related("client"), pk=pk, archived_at__isnull=True)
+    if not c.signed:
+        messages.error(request, "Only signed agreements are copied to Google Drive.")
+    elif not drive_backup.enabled():
+        messages.error(request, "Google Drive isn't connected yet (Settings › Google Drive backup).")
+    else:
+        try:
+            drive_backup.save(c)
+            messages.success(request, "Saved to Google Drive.")
+        except gdrive.DriveError as e:
+            messages.error(request, f"Couldn't save to Google Drive: {e}")
+    return redirect(f"/billing/contract/{pk}/")

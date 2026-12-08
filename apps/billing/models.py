@@ -313,6 +313,10 @@ class Contract(Record):
     our_title = models.CharField(max_length=200, blank=True)
     our_signed_at = models.DateTimeField(null=True, blank=True, editable=False)
     recurring = models.ForeignKey("RecurringInvoice", null=True, blank=True, on_delete=models.SET_NULL, related_name="contracts", editable=False)
+    drive_file_id = models.CharField(max_length=120, blank=True, editable=False)
+    drive_link = models.CharField(max_length=300, blank=True, editable=False)
+    drive_saved_at = models.DateTimeField(null=True, blank=True, editable=False)
+    drive_error = models.CharField(max_length=300, blank=True, editable=False)
     setup_invoice = models.ForeignKey("Invoice", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
 
     BUILDER_FIELDS = ["include_msa", "msa", "term_months", "renewal_months", "notice_days", "increase_pct", "users", "user_rate", "workstations",

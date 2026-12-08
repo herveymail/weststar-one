@@ -19,6 +19,18 @@
 <div class="contract-layout">
   <div class="agreement-paper">{% include "billing/_contract_doc.html" %}</div>
   <aside class="stack">
+    {% if signature %}<section class="card pad stack" style="gap:8px"><h2>Signature record</h2>
+      <dl class="kv-list">
+        <dt>Signed by</dt><dd><b>{{ signature.signed_name }}</b>{% if signature.signed_title %}, {{ signature.signed_title }}{% endif %}</dd>
+        <dt>When</dt><dd>{{ signature.created_at|date:"M j, Y g:i A" }}</dd>
+        <dt>IP address</dt><dd>{{ signature.ip|default:"Not recorded" }}</dd>
+        {% if signature.device %}<dt>Device</dt><dd title="{{ signature.user_agent }}">{{ signature.device }}</dd>{% endif %}
+        <dt>How</dt><dd>{% if signature.portal_user %}Client portal ({{ signature.portal_user.email }}){% else %}Emailed signing link{% endif %}</dd>
+        <dt>Google Drive</dt><dd>{% if c.drive_saved_at %}{% if c.drive_link %}<a href="{{ c.drive_link }}" target="_blank" rel="noopener noreferrer">Saved</a>{% else %}Saved{% endif %} {{ c.drive_saved_at|date:"M j, g:i A" }}{% elif drive_on %}Waiting — copies within a few minutes{% else %}Not set up (<a href="/settings/gdrive/">Settings › Google Drive backup</a>){% endif %}</dd>
+      </dl>
+      {% if c.drive_error and not c.drive_saved_at %}<div class="banner warn" style="margin:0">Drive: {{ c.drive_error }}</div>{% endif %}
+      {% if drive_on and can_edit %}<form method="post" action="/billing/contract/{{ c.pk }}/drive/">{% csrf_token %}<button class="btn small">{% if c.drive_saved_at %}Save to Drive again{% else %}Save to Drive now{% endif %}</button></form>{% endif %}
+    </section>{% endif %}
     <section class="card pad stack" style="gap:8px"><h2>At a glance</h2>
       <dl class="kv-list">
         <dt>Client</dt><dd><a href="/clients/{{ client.pk }}/?tab=Contracts">{{ client.name }}</a></dd>

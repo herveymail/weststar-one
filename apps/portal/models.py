@@ -149,7 +149,18 @@ class ContractSignature(models.Model):
     signed_title = models.CharField(max_length=200, blank=True)
     content_hash = models.CharField(max_length=64, help_text="SHA-256 of the contract text that was signed.")
     ip = models.CharField(max_length=64, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True, help_text="The browser and device the signer used, as their browser reported it.")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def device(self) -> str:
+        """The browser and system in plain words, e.g. 'Chrome on Windows'."""
+        ua = self.user_agent
+        if not ua:
+            return ""
+        browser = next((n for k, n in (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("CriOS/", "Chrome"), ("Chrome/", "Chrome"), ("Safari/", "Safari")) if k in ua), "")
+        system = next((n for k, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"), ("Mac OS X", "Mac"), ("CrOS", "Chromebook"), ("Linux", "Linux")) if k in ua), "")
+        return " on ".join(x for x in (browser, system) if x)
 
 
 class PolicyAck(models.Model):

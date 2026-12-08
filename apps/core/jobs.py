@@ -185,6 +185,11 @@ def outbox():
     return deliver_outbox()
 
 
+def contracts_to_drive():
+    from apps.billing import drive_backup
+    return drive_backup.run()
+
+
 JOBS = {
     "outbox": {"label": "Send waiting emails (and retry any that failed)", "every_minutes": 1, "run": outbox},
     "ai-tickets": {"label": "AI: triage and first response for new tickets", "every_minutes": 1, "run": ai_new_tickets},
@@ -202,6 +207,7 @@ JOBS = {
     "payment-reminders": {"label": "Payment reminders to clients", "every_minutes": 60, "run": payment_reminders},
     "late-fees": {"label": "Late fees on past-due invoices", "every_minutes": 360, "run": late_fees},
     "auto-close": {"label": "Auto-close resolved tickets", "every_minutes": 60, "run": auto_close},
+    "contracts-to-drive": {"label": "Copy signed contracts to Google Drive", "every_minutes": 5, "run": contracts_to_drive},
     "cleanup": {"label": "Clean up old sessions and sign-in records", "every_minutes": 1440, "run": cleanup},
     "import-files": {"label": "Delete leftover import uploads (after 24 hours)", "every_minutes": 60, "run": import_files_cleanup},
 }

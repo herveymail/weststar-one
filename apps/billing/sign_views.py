@@ -156,10 +156,12 @@ def contract_page(request, token):
                 cur = Contract.objects.select_for_update().get(pk=c.pk)
                 if cur.status == "Sent":
                     ContractSignature.objects.create(contract=c, portal_user=None, signed_name=name, signed_title=ttl,
-                                                     content_hash=_contract_hash(c), ip=client_ip(request)[:64])
+                                                     content_hash=_contract_hash(c), ip=client_ip(request)[:64],
+                                                     user_agent=request.META.get("HTTP_USER_AGENT", "")[:300])
                     Contract.objects.filter(pk=c.pk).update(status="Active", start_date=c.start_date or timezone.localdate(), updated_at=timezone.now())
-            audit(None, "contract_signed", "contracts", c.pk, f"{name} signed {c} from the email link", area="billing")
-            _notify(f"Contract signed: {c} ({c.client.name})", f"Signed by {name}{', ' + ttl if ttl else ''}", f"/m/contracts/{c.pk}/")
+            ip = client_ip(request)
+            audit(request, "contract_signed", "contracts", c.pk, f"{name} signed {c} from the email link, from IP {ip or 'unknown'}", area="billing")
+            _notify(f"Contract signed: {c} ({c.client.name})", f"Signed by {name}{', ' + ttl if ttl else ''} from IP address {ip or 'unknown'}", f"/m/contracts/{c.pk}/")
             return redirect(f"/sign/{token}/?done=1")
     c.refresh_from_db()
     from .contract_views import doc_context
