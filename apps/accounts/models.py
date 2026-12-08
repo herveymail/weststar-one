@@ -28,8 +28,8 @@ class User(AbstractBaseUser):
     menu_style = models.CharField("Side menu", max_length=10, choices=[("icons", "Icon bar with pop-out menus"), ("list", "Full list, everything open")], default="icons")
     ui_style = models.CharField("Style", max_length=20, choices=[(t[0], t[1]) for t in __import__("apps.core.ui_styles", fromlist=["STYLES"]).STYLES], default="ocean")
     look = models.CharField("Theme", max_length=20, choices=[(t[0], t[1]) for t in __import__("apps.core.themes", fromlist=["THEMES"]).THEMES], default="paper")
-    tickets_ui = models.CharField("Ticket screen", max_length=10, choices=[("classic", "Classic (views on the left, full ticket page)"),
-                                                                           ("grid", "Grid (sortable table, ticket opens beside it)")], default="classic")
+    tickets_ui = models.CharField("Ticket screen", max_length=10, choices=[("board", "Board (tickets as cards in columns by status)"), ("classic", "List (one ticket per row, full ticket page)"),
+                                                                           ("grid", "Grid (sortable table, ticket opens beside it)")], default="board")
     support_access = models.BooleanField("Can open the System support screen", default=False)
     ticket_alerts = models.CharField("Email me about new tickets", max_length=10, default="all",
                                      choices=[("all", "Every new ticket"), ("mine", "Only tickets assigned to me"), ("none", "Don't email me")])

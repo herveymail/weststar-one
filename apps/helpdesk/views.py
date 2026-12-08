@@ -21,7 +21,7 @@ from apps.core.permissions import can
 from apps.crm.models import Client, Contact
 
 from . import queries, services
-from .models import CATEGORIES, OPEN_STATUSES, PRIORITIES, STATUSES, WORK_TYPES, Queue, Ticket, TicketApproval, TicketTimer
+from .models import CATEGORIES, DONE_STATUSES, OPEN_STATUSES, PRIORITIES, STATUSES, WORK_TYPES, Queue, Ticket, TicketApproval, TicketTimer
 from .signoff import SignoffRequired, completion_required
 
 AVATAR_COLORS = ["#2c5cc5", "#12805c", "#a35b00", "#5a3fc0", "#0b6e8f", "#b83a8a", "#c2410c", "#0f766e"]
@@ -58,6 +58,8 @@ def tickets(request):
     _need(request)
     if request.user.tickets_ui == "grid":
         return _grid(request)
+    if request.user.tickets_ui == "board" and not request.GET.get("q") and not request.GET.get("list"):  # a search shows its hits as a list
+        return _board(request)
     return _classic(request)
 
 
@@ -74,21 +76,28 @@ def _rail(request, base):
             "rail_clients": client_rows, "agents": agent_rows}
 
 
-def _classic(request):
-    base = queries.base_qs()
+def _picked(request, base):
+    """The tickets for the board/list picked on the left: (tickets, title, view key, the client/queue/agent narrowing)."""
     views = {k: (label, f) for k, label, f in queries.classic_views(request.user)}
     view = request.GET.get("view", "unresolved")
     if view not in views:
         view = "unresolved"
     title, cond = views[view]
-    qs = base.filter(cond)
+    qs, narrow = base.filter(cond), {}
     for key, field, model in (("queue", "queue_id", Queue), ("client", "client_id", Client), ("agent", "assigned_to_id", User)):
         val = _int(request.GET.get(key))
         if val:
             obj = model.objects.filter(pk=val).first()
             if obj:
-                qs = base.filter(Q(status__in=OPEN_STATUSES) & queries.not_snoozed(), **{field: val})
+                narrow = {field: val}
+                qs = base.filter(Q(status__in=OPEN_STATUSES) & queries.not_snoozed(), **narrow)
                 title, view = str(obj), f"{key}:{val}"
+    return qs, title, view, narrow
+
+
+def _classic(request):
+    base = queries.base_qs()
+    qs, title, view, _narrow = _picked(request, base)
     qs = queries.search(qs, request.GET.get("q"))
     sort = request.GET.get("sort", "priority")
     order = {"newest": ["-created_at"], "oldest": ["created_at"], "updated": ["-updated_at"]}.get(sort)
@@ -97,6 +106,33 @@ def _classic(request):
     ctx = {"page": page, "title": title, "view": view, "sort": sort, "q": request.GET.get("q", ""), "avatar_colors": AVATAR_COLORS,
            "now": timezone.now(), **_rail(request, base)}
     return render(request, "helpdesk/classic_list.html", ctx)
+
+
+# The board: one column per stage. Dropping a card on a column sets the first status listed for it.
+BOARD_COLUMNS = [("New", ["New"]), ("Open", ["Open", "In progress"]), ("Waiting", ["Waiting on client", "Waiting on vendor"]), ("Scheduled", ["Scheduled"])]
+BOARD_MAX = 40   # cards shown per column; the rest are one click away in the list
+BOARD_DONE_DAYS = 3
+
+
+def _board(request):
+    base = queries.base_qs()
+    qs, title, view, narrow = _picked(request, base)
+    qs = qs.annotate(_p=queries.priority_order()).order_by("_p", "-updated_at")
+    columns = []
+    for name, statuses in BOARD_COLUMNS:
+        col = qs.filter(status__in=statuses)
+        columns.append({"name": name, "set": statuses[0], "count": col.count(), "cards": list(col[:BOARD_MAX]), "drop": True})
+        columns[-1]["more"] = max(0, columns[-1]["count"] - BOARD_MAX)
+    if view != "closed":  # what was just finished, so the board shows the whole day's flow
+        done = base.filter(status__in=DONE_STATUSES, updated_at__gte=timezone.now() - timedelta(days=BOARD_DONE_DAYS), **narrow)
+        if view == "mine":
+            done = done.filter(assigned_to=request.user)
+        columns.append({"name": "Resolved", "note": f"last {BOARD_DONE_DAYS} days", "set": "", "count": done.count(), "cards": list(done.order_by("-updated_at")[:BOARD_MAX]), "drop": False})
+    else:
+        columns = [{"name": "Resolved / Closed", "note": "last 30 days", "set": "", "count": qs.count(), "cards": list(qs.order_by("-updated_at")[:BOARD_MAX * 2]), "drop": False}]
+    ctx = {"columns": columns, "title": title, "view": view, "total": sum(c["count"] for c in columns if c["drop"]) if view != "closed" else columns[0]["count"],
+           "board_max": BOARD_MAX, "list_qs": request.GET.urlencode(), **_rail(request, base)}
+    return render(request, "helpdesk/board.html", ctx)
 
 
 GRID_SORTS = {"number": "number", "subject": "subject", "company": "client__name", "queue": "queue__name", "status": "status", "computer": "computer_name",
@@ -500,7 +536,7 @@ def bulk(request):
 @require_POST
 def switch_ui(request):
     ui = request.POST.get("ui")
-    if ui in ("classic", "grid"):
+    if ui in ("board", "classic", "grid"):
         User.objects.filter(pk=request.user.pk).update(tickets_ui=ui)
     return redirect("/tickets/")
 

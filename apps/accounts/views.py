@@ -255,12 +255,12 @@ class ProfileForm(forms.ModelForm):
 @login_required
 def profile_view(request):
     user = request.user
-    if request.method == "POST" and request.POST.get("tickets_ui") in ("classic", "grid"):
+    if request.method == "POST" and request.POST.get("tickets_ui") in ("board", "classic", "grid"):
         User.objects.filter(pk=user.pk).update(tickets_ui=request.POST["tickets_ui"])
         messages.success(request, "Ticket screen changed.")
         return redirect("/profile/")
     if request.method == "POST" and request.POST.get("reset_look"):
-        User.objects.filter(pk=user.pk).update(look="paper", ui_style="ocean", menu_style="icons", tickets_ui="classic")
+        User.objects.filter(pk=user.pk).update(look="paper", ui_style="ocean", menu_style="icons", tickets_ui="board")
         messages.success(request, "Back to the standard Weststar ONE look.")
         return redirect("/profile/")
     if request.method == "POST" and request.POST.get("menu_style") in ("icons", "list"):

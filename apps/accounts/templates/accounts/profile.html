@@ -31,9 +31,10 @@
     </form>
   </section>
   <section class="card pad stack">
-    <h2>Ticket screen</h2><p class="desc" style="margin:0">Both are from the old Weststar One. You can switch any time.</p>
+    <h2>Ticket screen</h2><p class="desc" style="margin:0">How the help desk shows tickets. You can switch any time, here or from the help desk itself.</p>
     <form method="post" class="tiles">{% csrf_token %}
-      <button name="tickets_ui" value="classic" class="tile" style="text-align:left;cursor:pointer;{% if user.tickets_ui == 'classic' %}outline:2px solid var(--accent){% endif %}" aria-pressed="{% if user.tickets_ui == 'classic' %}true{% else %}false{% endif %}"><span class="strong">Classic</span><span class="small muted">Views, queues, clients and agents on the left; each ticket opens as a full page</span></button>
+      <button name="tickets_ui" value="board" class="tile" style="text-align:left;cursor:pointer;{% if user.tickets_ui == 'board' %}outline:2px solid var(--accent){% endif %}" aria-pressed="{% if user.tickets_ui == 'board' %}true{% else %}false{% endif %}"><span class="strong">Board</span><span class="small muted">Tickets as cards in columns by status; drag a card to change its status</span></button>
+      <button name="tickets_ui" value="classic" class="tile" style="text-align:left;cursor:pointer;{% if user.tickets_ui == 'classic' %}outline:2px solid var(--accent){% endif %}" aria-pressed="{% if user.tickets_ui == 'classic' %}true{% else %}false{% endif %}"><span class="strong">List</span><span class="small muted">One ticket per row; each ticket opens as a full page</span></button>
       <button name="tickets_ui" value="grid" class="tile" style="text-align:left;cursor:pointer;{% if user.tickets_ui == 'grid' %}outline:2px solid var(--accent){% endif %}" aria-pressed="{% if user.tickets_ui == 'grid' %}true{% else %}false{% endif %}"><span class="strong">Grid</span><span class="small muted">Sortable table with filters and bulk actions; tickets open beside the list</span></button>
     </form>
   </section>

@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="{% static 'core/ui-styles.css' %}">
   <link rel="stylesheet" href="{% static 'core/paper.css' %}">
   <link rel="stylesheet" href="{% static 'core/ocean.css' %}">
+  {% if desk %}<link rel="stylesheet" href="{% static 'helpdesk/desk.css' %}">{% endif %}
   <script src="{% static 'core/htmx-2.0.4.min.js' %}" defer></script>
   <script src="{% static 'core/app.js' %}" defer></script>
   {% block head %}{% endblock %}

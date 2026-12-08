@@ -82,6 +82,7 @@ def test_classic_and_grid_lists(tech, client):
     q = Queue.objects.create(name="Level 2", color="#5a3fc0")
     a = Ticket.objects.create(number="T-1", subject="Alpha", status="Open", priority="Critical", queue=q)
     Ticket.objects.create(number="T-2", subject="Bravo", status="Closed")
+    tech.post("/tickets/ui/", {"ui": "classic"})
     html = tech.get("/tickets/").content.decode()
     assert "Alpha" in html and "Bravo" not in html and "All unresolved" in html and "Level 2" in html
     assert "Bravo" in tech.get("/tickets/?view=closed").content.decode()

@@ -93,21 +93,23 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:26px;backgrou
 @media (min-width:700px){.tiles{grid-template-columns:repeat(4,1fr)}}
 .strip-space{height:52px}
 
-/* ── Ocean glass: the same look as the desktop system (frosted panels over deep blue and teal) ── */
-:root{--blue:#0e3a6b;--blue2:#a5e9ff;--bg:#0b1f4a;--card:rgba(255,255,255,.12);--text:#fff;--muted:rgba(255,255,255,.74);--line:rgba(255,255,255,.22);--red:#ff5a6e;--green:#34d399;--orange:#ffa23f}
-@media (prefers-color-scheme:dark){:root{--bg:#0b1f4a;--card:rgba(255,255,255,.12);--text:#fff;--muted:rgba(255,255,255,.74);--line:rgba(255,255,255,.22)}}
-html{background:#0b1f4a}
-body{background:radial-gradient(520px 420px at 100% 0%,#22d3ee 0,transparent 62%),radial-gradient(640px 560px at 0% 100%,#1d4ed8 0,transparent 60%),linear-gradient(135deg,#0b1f4a,#0e3a6b);background-attachment:fixed}
-.hero{background:transparent}
-.tile,.list,.card,.q,.chip,.feed .msg,.bar{border:1px solid rgba(255,255,255,.26);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 12px 30px rgba(0,0,0,.25)}
-.bar{border-width:0 0 1px;background:rgba(11,31,74,.55);box-shadow:none}
-.active-job,.timer-strip,.toast{background:#fff;color:#0e3a6b}.active-job small,.active-job .muted{color:#3b6a9c}
-.toast.error{background:#ff5a6e;color:#fff}.toast.success{background:#34d399;color:#05291c}
-.input{background:rgba(6,22,54,.4);border-color:rgba(255,255,255,.3)}.input::placeholder{color:rgba(255,255,255,.55)}
-select.input option{background:#12305f;color:#fff}
-.tabs{background:rgba(11,31,74,.82);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
-.seg input:checked+span,.days a.on{background:#fff;color:#0e3a6b}.days a.on b{color:#0e3a6b}
-.clk{background:#34d399;color:#05291c}.clk.out{color:#fff}
-.btn.primary{background:#fff;color:#0e3a6b}.btn.go{color:#05291c}
-.tile b{color:#fff !important}
-.tabs a.on{color:#fff}
+/* ── Help desk look (matches the desktop help desk): light pages, navy header, blue buttons ── */
+:root{--blue:#0b2a3f;--blue2:#1f6fd6;--bg:#f3f5f8;--card:#fff;--text:#1c2b39;--muted:#5b6b7c;--line:#e1e6ec;--red:#c92a2a;--green:#2f9e44;--orange:#c77700}
+@media (prefers-color-scheme:dark){:root{--bg:#f3f5f8;--card:#fff;--text:#1c2b39;--muted:#5b6b7c;--line:#e1e6ec}}
+html{background:#f3f5f8;color-scheme:light}
+.hero{background:#0b2a3f}
+.bar{background:#0b2a3f;color:#fff;border:0}
+.bar a,.bar .back{color:#9fd0ff}.bar .muted,.bar small{color:#b9cad8}
+.bar .search{background:rgba(255,255,255,.12)}.bar .search i{color:#b9cad8}.bar .search input{color:#fff}.bar .search input::placeholder{color:#b9cad8}
+.bar .chip{background:rgba(255,255,255,.1);border-color:transparent;color:#dbe7f1}.bar .chip.on{background:#fff;color:#0b2a3f;font-weight:700}
+.bar .days a{background:rgba(255,255,255,.1);color:#b9cad8}.bar .days a b{color:#fff}.bar .days a.on{background:#fff;color:#5b6b7c}.bar .days a.on b{color:#0b2a3f}.bar .days a.now b{color:#9fd0ff}.bar .days a.on.now b{color:#1f6fd6}.bar .days .nav{background:transparent}
+.tile,.list,.card,.q,.feed .msg{border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,34,56,.06)}
+.list{border-radius:10px}.card,.tile,.q{border-radius:10px}
+.r[class*="p-"]{border-left:4px solid #8a97a6}.r.p-critical,.r.p-urgent{border-left-color:#e03131}.r.p-high{border-left-color:#f08c00}.r.p-medium{border-left-color:#2f9e44}
+.r .st{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700;background:#dff3e6;color:#17663a}
+.r .st.s-new{background:#e4ecff;color:#2a4bc0}.r .st.s-wait{background:#fdf0d2;color:#8a5a00}.r .st.s-done{background:#e8ecf0;color:#4b5b6b}
+.r .sla{display:block;font-size:11.5px;font-weight:700;margin-top:4px;color:var(--muted)}.r .sla.bad{color:#c92a2a}.r .sla.warn{color:#c77700}
+.pri-medium{color:#2f9e44}
+.active-job,.timer-strip{background:#0b2a3f;color:#fff}
+.btn{border-radius:8px}.input{border-radius:8px}
+.tabs a.on{color:#1f6fd6;font-weight:700}

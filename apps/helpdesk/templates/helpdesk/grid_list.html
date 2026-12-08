@@ -5,7 +5,7 @@
 <div class="tkg" id="tkg" data-grid>
   <div class="tkg-top">
     <h1>Tickets <small>{{ page.paginator.count }}</small></h1>
-    <form method="post" action="/tickets/ui/" style="margin:0">{% csrf_token %}<input type="hidden" name="ui" value="classic"><button class="tkg-pill" title="Go back to the previous ticket list">↺ Switch back to classic</button></form>
+    <form method="post" action="/tickets/ui/" style="margin:0">{% csrf_token %}<input type="hidden" name="ui" value="board"><button class="tkg-pill" title="Show tickets as cards in columns by status">↺ Switch to the board</button></form>
     <details class="tkg-pop"><summary class="tkg-pill ghost" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</summary>
       <div class="tkg-kbd" style="top:calc(100% + 4px);left:0"><h4>Keyboard</h4>
         <div><kbd>j</kbd> <kbd>k</kbd><span>move down / up</span></div><div><kbd>Enter</kbd><span>open ticket</span></div>

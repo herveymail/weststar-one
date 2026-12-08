@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% load ws static %}
+{% block title %}Tickets · {{ app_name }}{% endblock %}
+{% block head %}<script src="{% static 'helpdesk/board.js' %}" defer></script>{% endblock %}
+{% block main_class %}{% endblock %}
+{% block content %}
+<div class="hd">
+  {% include "helpdesk/_rail.html" %}
+  <div class="hd-main kb-main">
+    <div class="hd-top">
+      <h1>{{ title }} <small>{{ total }} ticket{{ total|pluralize }}</small></h1>
+      <span class="spacer"></span>
+      <form method="get" class="row" role="search">
+        {% if view and ':' not in view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+        <label for="tq" class="sr">Search tickets</label>
+        <input id="tq" name="q" value="" class="input" style="width:250px" placeholder="Search subject or #number…">
+        <button class="btn" aria-label="Search">{% icon "search" 16 %}</button>
+      </form>
+      {% if can_tickets_edit %}<button class="btn primary" hx-get="/tickets/new/" hx-target="#modal">{% icon "plus" 16 %}New ticket</button>{% endif %}
+    </div>
+    <div class="kb" id="board"{% if can_tickets_edit %} data-board{% endif %}>
+      {% for col in columns %}
+      <section class="kb-col{% if not col.drop %} kb-done{% endif %}" aria-label="{{ col.name }}"{% if col.drop %} data-status="{{ col.set }}"{% endif %}>
+        <h2>{{ col.name }}{% if col.note %} <small>{{ col.note }}</small>{% endif %}<span class="n">{{ col.count }}</span></h2>
+        <div class="kb-cards">
+          {% for t in col.cards %}
+          <a href="/tickets/{{ t.pk }}/" class="kb-card {{ t.priority|p_class }}" data-ticket="{{ t.pk }}" data-status="{{ t.status }}"{% if can_tickets_edit and col.drop %} draggable="true"{% endif %}>
+            <span class="kb-top"><b>{{ t.number }}</b>{% if t.client %} · {{ t.client.name }}{% endif %}</span>
+            <span class="kb-subj">{{ t.subject }}</span>
+            <span class="kb-who">{{ t.contact_name|default:"—" }}{% if t.status != col.name and col.drop %} <span class="st {{ t.status|st_class }}">{{ t.status }}</span>{% endif %}</span>
+            <span class="kb-foot">
+              <span class="kb-sla">{% for c in t.sla_chips %}<span class="{{ c.tone }}">{{ c.text }}</span>{% empty %}{% if col.drop %}<span class="ok">{{ t.priority }}</span>{% else %}<span class="muted">{{ t.status }} {{ t.updated_at|ago }}</span>{% endif %}{% endfor %}</span>
+              {% if t.assigned_to %}<span class="av xs" style="background:{{ t.assigned_to_id|avatar_color }}" title="{{ t.assigned_to.name }}">{{ t.assigned_to.name|initials }}</span>{% else %}<i class="kb-un">Unassigned</i>{% endif %}
+            </span>
+          </a>
+          {% empty %}<p class="kb-empty">{% if col.drop %}Nothing here{% else %}Nothing resolved yet{% endif %}</p>
+          {% endfor %}
+          {% if col.more %}<a class="kb-more" href="/tickets/?{{ list_qs }}{% if list_qs %}&amp;{% endif %}list=1">+ {{ col.more }} more — see the full list</a>{% endif %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+    {% if can_tickets_edit %}<p class="small muted kb-tip">Drag a card to another column to change its status. To resolve a ticket, open it — it needs a resolution note.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}
