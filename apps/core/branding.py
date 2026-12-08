@@ -25,6 +25,41 @@ def logo_url() -> str:
     return f"/brand/logo/?v={name.split('.')[0][-8:]}" if name else ""
 
 
+def logo_is_light() -> bool:
+    """True for a white or very pale logo (made for dark backgrounds): on white paper it needs a coloured band behind it."""
+    name = Setting.get("brand.logo", "")
+    return _is_light(name) if name and "/" not in name and ".." not in name else False
+
+
+_light_seen: dict = {}
+
+
+def _is_light(name: str) -> bool:
+    if name in _light_seen:  # the file name carries a hash of the image, so the answer never changes for a name
+        return _light_seen[name]
+    path, light = os.path.join(_dir(), name), False
+    try:
+        if name.endswith(".svg"):
+            with open(path, "rb") as f:
+                colours = re.findall(rb"(?:fill|stroke|stop-color)\s*[:=]\s*[\"']?\s*(#[0-9a-fA-F]{3,6}|white|[a-z]+)", f.read())
+            real = [c.lower() for c in colours if c.lower() not in (b"none", b"currentcolor", b"transparent")]
+            pale = [c for c in real if c in (b"white", b"#fff", b"#ffffff") or (len(c) == 7 and min(int(c[i:i + 2], 16) for i in (1, 3, 5)) >= 225)]
+            light = bool(real) and len(pale) == len(real)
+        else:
+            from PIL import Image, ImageStat
+            with Image.open(path) as im:
+                im = im.convert("RGBA")
+                im.thumbnail((160, 160))
+                mask = im.getchannel("A").point(lambda v: 255 if v > 40 else 0)
+                if mask.getbbox() and im.getchannel("A").getextrema()[0] < 40:  # only a logo with a see-through background can vanish
+                    light = ImageStat.Stat(im.convert("L"), mask=mask).mean[0] >= 215
+    except Exception:  # noqa: BLE001, S110 — an unreadable logo just isn't treated as light
+        light = False
+    if os.path.exists(path):
+        _light_seen[name] = light
+    return light
+
+
 def save_logo(f) -> str:
     """Returns '' when saved, else the problem in plain words."""
     ext = (f.name.rsplit(".", 1)[-1] if "." in f.name else "").lower()

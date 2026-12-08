@@ -2,7 +2,7 @@
 <div class="wsdoc">
   <div class="wsdoc-top">
     <div class="wsdoc-from">
-      {% if logo_src %}<img src="{{ logo_src }}" alt="{{ co.name }}" class="wsdoc-logo">{% else %}<div class="wsdoc-coname">{{ co.name }}</div>{% endif %}
+      {% if logo_src %}<img src="{{ logo_src }}" alt="{{ co.name }}" class="wsdoc-logo{% if logo_light %} wsdoc-logo-band{% endif %}">{% else %}<div class="wsdoc-coname">{{ co.name }}</div>{% endif %}
       <div class="wsdoc-small">{% if logo_src %}<b>{{ co.name }}</b><br>{% endif %}{{ co.address|linebreaksbr }}{% if co.phone %}<br>{{ co.phone }}{% endif %}{% if co.email %}<br>{{ co.email }}{% endif %}{% if co.website %}<br>{{ co.website }}{% endif %}{% if co.license_number %}<br>License #{{ co.license_number }}{% endif %}</div>
     </div>
     <div class="wsdoc-title">

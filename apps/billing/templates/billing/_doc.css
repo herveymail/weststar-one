@@ -1,6 +1,7 @@
 .wsdoc { --acc: #0A4B85; font-family: Inter, "Helvetica Neue", Arial, "DejaVu Sans", sans-serif; color: #101828; font-size: 13px; line-height: 1.5; background: #fff; position: relative; }
 .wsdoc-top { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; padding-bottom: 18px; border-bottom: 3px solid var(--acc); }
 .wsdoc-logo { max-height: 64px; max-width: 240px; display: block; margin-bottom: 8px; }
+.wsdoc-logo-band { background: var(--acc); padding: 12px 16px; border-radius: 4px; max-height: 84px; max-width: 270px; box-sizing: border-box; }
 .wsdoc-coname { font-size: 22px; font-weight: 700; color: var(--acc); margin-bottom: 6px; }
 .wsdoc-small { color: #475467; font-size: 12px; }
 .wsdoc-kind { font-size: 30px; font-weight: 700; letter-spacing: .02em; color: var(--acc); text-transform: uppercase; text-align: right; margin-bottom: 6px; }

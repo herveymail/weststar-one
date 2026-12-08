@@ -34,8 +34,9 @@ def _obj(request, model, token):
 
 
 def _brand():
-    from apps.core.branding import login_brand, logo_url
-    return {**login_brand(), "company": Setting.get("company.name", "") or "Weststar MSP", "logo_url": logo_url()}
+    from apps.core.branding import login_brand, logo_is_light, logo_url
+    return {**login_brand(), "company": Setting.get("company.name", "") or "Weststar MSP", "logo_url": logo_url(), "logo_light": logo_is_light(),
+            "accent": Setting.get("brand.color", "") or "#0A4B85"}
 
 
 def _notify(what, detail, link):

@@ -267,3 +267,47 @@ def test_agreement_document_has_letterhead_logo_and_key_terms(tmp_path, settings
     assert '<h3><span class="n">1.</span> ' in html  # numbered clauses
     assert views.pdf_bytes(c)[:4] == b"%PDF"
     assert views.doc_context(c)["logo_src"].startswith("/")  # on screen it's the normal logo address
+
+
+@pytest.mark.django_db
+def test_white_logo_gets_a_coloured_band(tmp_path, settings):
+    """A white logo on a see-through background would vanish on white paper, so the letterhead turns into a brand-colour band."""
+    import os
+
+    from PIL import Image
+
+    from apps.core import branding
+    from apps.core.models import Setting
+    settings.MEDIA_ROOT = str(tmp_path)
+    folder = branding._dir()
+
+    def logo(name, colour, alpha=True):
+        im = Image.new("RGBA", (40, 20), (0, 0, 0, 0) if alpha else (255, 255, 255, 255))
+        for x in range(5, 35):
+            for y in range(5, 15):
+                im.putpixel((x, y), colour)
+        im.save(os.path.join(folder, name))
+        Setting.put("brand.logo", name)
+    logo("logo-white.png", (255, 255, 255, 255))
+    assert branding.logo_is_light() is True
+    logo("logo-navy.png", (10, 40, 90, 255))
+    assert branding.logo_is_light() is False
+    logo("logo-solid.png", (250, 250, 250, 255), alpha=False)  # pale, but it has its own background
+    assert branding.logo_is_light() is False
+    with open(os.path.join(folder, "logo-w.svg"), "w") as f:
+        f.write('<svg xmlns="http://www.w3.org/2000/svg"><path fill="#FFFFFF" d="M0 0h9v9z"/><circle fill="white" r="3"/></svg>')
+    Setting.put("brand.logo", "logo-w.svg")
+    assert branding.logo_is_light() is True
+
+    from django.template.loader import render_to_string
+
+    from apps.billing import contract_builder as builder
+    from apps.billing import contract_views as views
+    from apps.billing.models import Contract
+    from apps.crm.models import Client
+    Setting.put("brand.logo", "logo-white.png")
+    c = Contract(client=Client.objects.create(name="Band Co"), name="MSA — Band Co", type="MSA", our_signer="Casey Hervey")
+    builder.build(c)
+    assert 'class="cd-head cd-band"' in render_to_string("billing/_contract_doc.html", views.doc_context(c, for_pdf=True))
+    Setting.put("brand.logo", "logo-navy.png")
+    assert 'class="cd-head"' in render_to_string("billing/_contract_doc.html", views.doc_context(c, for_pdf=True))

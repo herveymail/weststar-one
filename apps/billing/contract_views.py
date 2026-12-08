@@ -152,7 +152,7 @@ def _summary(c) -> list:
         return f"${v:,.2f}"
 
     def hours(v):
-        return f"{v:g}"
+        return f"{float(v):g}"
     if c.type not in ("Managed", "Break/fix"):
         return []
     out = []
@@ -190,7 +190,7 @@ def doc_context(c, for_pdf=False) -> dict:
 
     from apps.core.branding import login_brand, logo_url
 
-    from .documents import _logo_src
+    from .documents import _logo_light, _logo_src
     state, county = legal.jurisdiction(c.client)
     sig = c.signatures.order_by("-created_at").first()
     lines = builder.price_lines(c) if c.built and c.type == "Managed" else []
@@ -211,7 +211,7 @@ def doc_context(c, for_pdf=False) -> dict:
         status = "Awaiting signature"
     else:
         status = c.status
-    return {**login_brand(), "c": c, "client": cl, "company": name, "logo_url": logo_url(), "logo_src": _logo_src(for_pdf), "co": co,
+    return {**login_brand(), "c": c, "client": cl, "company": name, "logo_url": logo_url(), "logo_src": _logo_src(for_pdf), "logo_light": _logo_light(), "co": co,
             "accent": Setting.get("brand.color", "") or "#0A4B85", "doc_title": title, "doc_eyebrow": "Agreement",
             "doc_date": sig.created_at if sig else (c.our_signed_at or timezone.now()), "doc_status": status,
             "provider_role": "Business Associate" if baa else "Service provider", "client_role": "Covered Entity" if baa else "Client",

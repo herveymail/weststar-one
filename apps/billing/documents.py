@@ -27,6 +27,11 @@ def _logo_src(for_pdf: bool) -> str:
         return f"data:{mime};base64,{base64.b64encode(f.read()).decode()}"
 
 
+def _logo_light() -> bool:
+    from apps.core.branding import logo_is_light
+    return logo_is_light()
+
+
 def context(doc, kind: str, for_pdf=False) -> dict:
     co = {k: Setting.get(f"company.{k}", "") for k in ("name", "address", "phone", "email", "website", "license_number")}
     co["email"] = Setting.get("company.billing_email", "") or co["email"]
@@ -57,7 +62,7 @@ def context(doc, kind: str, for_pdf=False) -> dict:
     if state:
         law = f"This {'invoice' if is_inv else 'quote'} is governed by the laws of the State of {state}" + (f", and any dispute will be heard in {county} County, {state}." if county else ".")
     return {
-        "doc": doc, "kind": kind, "title": "Invoice" if is_inv else "Quote", "co": co, "logo_src": _logo_src(for_pdf),
+        "doc": doc, "kind": kind, "title": "Invoice" if is_inv else "Quote", "co": co, "logo_src": _logo_src(for_pdf), "logo_light": _logo_light(),
         "accent": Setting.get("brand.color", "") or "#0A4B85", "page_size": "letter",
         "date": doc.invoice_date if is_inv else doc.quote_date, "due": doc.due_date if is_inv else doc.expires_on,
         "lines": list(doc.lines.all()), "balance": balance, "stamp": stamp, "bill_to_contact": contact.name if contact else "",

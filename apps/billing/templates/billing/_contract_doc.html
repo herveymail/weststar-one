@@ -1,6 +1,6 @@
 {% load ws %}{# The agreement as a document: letterhead, parties, key terms, wording, signatures. Shared by the staff page, the client's page and the PDF. #}
 <article class="cdoc" style="--brand:{{ accent }}">
-  <header class="cd-head">
+  <header class="cd-head{% if logo_src and logo_light %} cd-band{% endif %}">
     <div class="cd-logo">{% if logo_src %}<img src="{{ logo_src }}" alt="{{ co.name }}">{% else %}<b>{{ co.name }}</b>{% endif %}</div>
     <div class="cd-co"><b>{{ co.name }}</b>{% for l in co.address %}{{ l }}<br>{% endfor %}{% if co.phone %}{{ co.phone }}{% endif %}{% if co.phone and co.email %} · {% endif %}{{ co.email }}{% if co.website %}<br>{{ co.website }}{% endif %}</div>
   </header>
