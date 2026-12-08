@@ -1,18 +1,10 @@
-{% extends "portal/base.html" %}{% load ws %}
+{% extends "portal/base.html" %}{% load ws static %}
+{% block head %}<link rel="stylesheet" href="{% static 'billing/contract.css' %}">{% endblock %}
 {% block title %}{{ c.name }}{% endblock %}
 {% block main_extra %} narrow{% endblock %}
 {% block content %}
 <a href="/client-portal/contracts/">← Contracts</a>
-<section class="card pad stack">
-  <div class="row"><h1 class="grow" style="font-size:22px">{{ c.name }}</h1><span class="pill{% if c.status == 'Active' %} done{% elif c.status == 'Sent' %} wait{% endif %}">{% if c.status == "Sent" %}Waiting for your signature{% else %}{{ c.status }}{% endif %}</span></div>
-  <div class="kv">{% if c.number %}<span>Contract #</span><span>{{ c.number }}</span>{% endif %}<span>Type</span><span>{{ c.type }}</span>
-    <span>Term</span><span>{{ c.start_date|date:"M j, Y"|default:"On signing" }} – {{ c.end_date|date:"M j, Y"|default:"ongoing" }}{% if c.auto_renew %} · renews automatically{% endif %}</span>
-    {% if c.monthly_rate %}<span>Monthly</span><span>{{ c.monthly_rate|dollars }}</span>{% endif %}
-    {% if c.included_hours %}<span>Included hours</span><span>{{ c.included_hours|floatformat:"-2" }} / month</span>{% endif %}
-    {% if c.overage_rate %}<span>Extra hours</span><span>{{ c.overage_rate|dollars }}/h</span>{% endif %}</div>
-  {% if c.scope %}<h3>Scope</h3><div class="doc">{{ c.scope }}</div>{% endif %}
-  {% if c.terms %}<h3>Terms</h3><div class="doc">{{ c.terms }}</div>{% endif %}
-</section>
+{% include "billing/_contract_doc.html" %}
 {% if signature %}<div class="banner ok">Signed by {{ signature.signed_name }}{% if signature.signed_title %}, {{ signature.signed_title }}{% endif %} on {{ signature.created_at|date:"M j, Y g:i A" }}.</div>{% endif %}
 {% if c.status == "Sent" %}
 <section class="card pad stack">

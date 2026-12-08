@@ -81,7 +81,7 @@ def test_send_sign_lock_and_pdf(acct, acme, monkeypatch):
     path = sent["link"][sent["link"].index("/sign/"):]
     guest = Browser()
     page = guest.get(path).content.decode()
-    assert "Managed Services Schedule" in page and "<h3>4. Fees</h3>" in page and "Casey Hervey" in page and "Download PDF" in page
+    assert "Managed Services Schedule" in page and '<h3><span class="n">4.</span> Fees</h3>' in page and "Casey Hervey" in page and "Download PDF" in page
     assert guest.get(path + "pdf/").content[:5] == b"%PDF-"
     r = guest.post(path, {"name": "Dana Lee", "title": "Owner", "agree": "1"})
     c.refresh_from_db()
@@ -227,3 +227,43 @@ def test_more_services_other_charges_and_your_own_options(acct, acme):
     acct.post(f"/billing/contract/{c.pk}/billing/")
     r = RecurringInvoice.objects.get()
     assert r.total == D("3075.50") and ("VoIP phones (8)", D("240.00")) in [(ln.description, ln.rate) for ln in r.lines.all()]
+
+
+@pytest.mark.django_db
+def test_agreement_document_has_letterhead_logo_and_key_terms(tmp_path, settings):
+    """The PDF embeds the logo (it can't fetch files), and every view shows the letterhead, parties and key terms."""
+    import base64
+
+    from decimal import Decimal
+
+    from django.template.loader import render_to_string
+
+    from apps.billing import contract_builder as builder
+    from apps.billing import contract_views as views
+    from apps.billing.models import Contract
+    from apps.core import branding
+    from apps.core.models import Setting
+    from apps.crm.models import Client
+    settings.MEDIA_ROOT = str(tmp_path)
+    folder = branding._dir()
+    import os
+    os.makedirs(folder, exist_ok=True)
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+    with open(os.path.join(folder, "logo.png"), "wb") as f:
+        f.write(png)
+    Setting.put("brand.logo", "logo.png")
+    Setting.put("company.address", "1 Main St\nPhoenix, AZ 85001")
+    cl = Client.objects.create(name="Paper Dental", address="9 Oak Ave", city="Mesa", state="AZ", zip="85201")
+    c = Contract(client=cl, name="Managed — Paper Dental", type="Managed", number="CT-9", users=10, user_rate=Decimal("100"), included_hours=Decimal("10"), overage_rate=Decimal("150"),
+                 term_months=12, notice_days=30, services=["help_desk"], our_signer="Casey Hervey", our_title="Owner")
+    builder.build(c)
+    ctx = views.doc_context(c, for_pdf=True)
+    assert ctx["logo_src"].startswith("data:image/png;base64,")
+    assert ("Monthly fee", "$1,000.00") in ctx["summary"] and ("Remote help desk", "10 hours a month") in ctx["summary"]
+    html = render_to_string("billing/contract_pdf.html", {**ctx, "doc_css": views.doc_css()})
+    assert 'src="data:image/png;base64,' in html and "/brand/logo/" not in html
+    for bit in ("Managed Services Agreement", "Service provider", "Paper Dental", "9 Oak Ave", "Mesa, AZ 85201", "1 Main St", "Key terms", "Signatures", ".cd-head"):
+        assert bit in html, bit
+    assert '<h3><span class="n">1.</span> ' in html  # numbered clauses
+    assert views.pdf_bytes(c)[:4] == b"%PDF"
+    assert views.doc_context(c)["logo_src"].startswith("/")  # on screen it's the normal logo address

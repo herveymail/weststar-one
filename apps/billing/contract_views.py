@@ -124,16 +124,112 @@ def build(request, pk=None):
                   status=422 if request.method == "POST" else 200)
 
 
+DOC_TITLES = {**KIND_NAMES, "NDA": "Non-Disclosure Agreement"}
+
+
+def _doc_parts(c, title: str) -> list:
+    """The wording as document sections: a part title, then numbered clause headings."""
+    import re
+
+    from django.utils.safestring import mark_safe
+    parts = []
+    for raw in (c.scope, c.terms):
+        if not (raw or "").strip():
+            continue
+        h = str(legal.to_html(raw))  # already escaped
+        m = re.match(r"<h3>(.*?)</h3>", h)
+        if m:  # the part's own title; not repeated when it is the document's title
+            same = not parts and m.group(1).strip().lower() == title.lower()
+            h = ("" if same else f"<h2>{m.group(1)}</h2>") + h[m.end():]
+        h = re.sub(r"<h3>(\d+)\.\s+", r'<h3><span class="n">\1.</span> ', h)
+        parts.append(mark_safe(h))  # noqa: S308 — to_html escaped every piece; only tags are added here
+    return parts
+
+
+def _summary(c) -> list:
+    """The handful of facts someone looks for first, shown in the Key terms box."""
+    def money(v):
+        return f"${v:,.2f}"
+
+    def hours(v):
+        return f"{v:g}"
+    if c.type not in ("Managed", "Break/fix"):
+        return []
+    out = []
+    if c.type == "Managed":
+        if c.monthly_rate:
+            out.append(("Monthly fee", money(c.monthly_rate)))
+        out.append(("Remote help desk", f"{hours(c.included_hours)} hours a month" if c.included_hours else "Unlimited") if c.built else
+                   ("Included hours", f"{hours(c.included_hours)} a month" if c.included_hours else "—"))
+        if c.overage_rate:
+            out.append(("Extra hours" if c.included_hours else "Work outside the plan", money(c.overage_rate) + " an hour"))
+    elif c.overage_rate:
+        out.append(("Hourly rate", money(c.overage_rate) + " an hour"))
+    if c.after_hours_rate:
+        out.append(("After-hours rate", money(c.after_hours_rate) + " an hour"))
+    if c.trip_fee:
+        out.append(("Trip charge", money(c.trip_fee)))
+    if c.setup_fee:
+        out.append(("Onboarding fee", money(c.setup_fee) + " once"))
+    out.append(("Starts", f"{c.start_date:%B %-d, %Y}" if c.start_date else "On signing"))
+    if c.type == "Managed":
+        if c.term_months:
+            out.append(("Initial term", f"{c.term_months} months"))
+        elif c.end_date:
+            out.append(("Ends", f"{c.end_date:%B %-d, %Y}"))
+        if c.auto_renew:
+            out.append(("Renewal", f"Automatic, {c.renewal_months} months at a time" if c.renewal_months else "Automatic"))
+        if c.notice_days:
+            out.append(("Notice to cancel", f"{c.notice_days} days"))
+    return out
+
+
 def doc_context(c, for_pdf=False) -> dict:
-    """What the agreement page and the PDF both show."""
+    """What the agreement page, the client's page and the PDF all show."""
+    from django.utils import timezone
+
     from apps.core.branding import login_brand, logo_url
+
+    from .documents import _logo_src
     state, county = legal.jurisdiction(c.client)
     sig = c.signatures.order_by("-created_at").first()
     lines = builder.price_lines(c) if c.built and c.type == "Managed" else []
-    return {**login_brand(), "c": c, "client": c.client, "company": Setting.get("company.name", "") or "Weststar MSP", "logo_url": logo_url(),
+    name = Setting.get("company.name", "") or "Weststar MSP"
+    co = {"name": name, "address": [x.strip() for x in (Setting.get("company.address", "") or "").splitlines() if x.strip()],
+          "phone": Setting.get("company.phone", ""), "email": Setting.get("company.email", "") or Setting.get("email.support_address", ""),
+          "website": (Setting.get("company.website", "") or "").replace("https://", "").replace("http://", "").strip("/")}
+    cl = c.client
+    town = ", ".join(x for x in (cl.city, " ".join(x for x in (cl.state, cl.zip) if x)) if x)
+    person = cl.contacts.filter(archived_at__isnull=True, is_primary=True).first()
+    title = DOC_TITLES.get(c.type) or c.name
+    baa = c.type == "BAA"
+    if sig:
+        status = "Signed"
+    elif c.status == "Draft":
+        status = "Draft — not sent"
+    elif c.status == "Sent":
+        status = "Awaiting signature"
+    else:
+        status = c.status
+    return {**login_brand(), "c": c, "client": cl, "company": name, "logo_url": logo_url(), "logo_src": _logo_src(for_pdf), "co": co,
+            "accent": Setting.get("brand.color", "") or "#0A4B85", "doc_title": title, "doc_eyebrow": "Agreement",
+            "doc_date": sig.created_at if sig else (c.our_signed_at or timezone.now()), "doc_status": status,
+            "provider_role": "Business Associate" if baa else "Service provider", "client_role": "Covered Entity" if baa else "Client",
+            "client_lines": [x for x in (cl.address, town) if x], "client_contact": person.name if person else "",
+            "parts": _doc_parts(c, title), "summary": _summary(c),
             "scope_html": legal.to_html(c.scope), "terms_html": legal.to_html(c.terms), "signature": sig, "price_lines": lines,
             "law": "" if c.built else f"This agreement is governed by the laws of the State of {state}" + (f"; any dispute will be heard in {county} County, {state}." if county else "."),
             "for_pdf": for_pdf}
+
+
+def doc_css() -> str:
+    """The document's stylesheet as text, for the PDF (which can't fetch files)."""
+    from django.contrib.staticfiles import finders
+    path = finders.find("billing/contract.css")
+    if not path:
+        return ""
+    with open(path, encoding="utf-8") as f:
+        return f.read().split("/* screen only */")[0]  # the PDF has no use for the phone layout
 
 
 @login_required
@@ -183,6 +279,7 @@ def pdf_bytes(c) -> bytes:
     ctx = doc_context(c, for_pdf=True)
     ctx["fingerprint"] = _contract_hash(c)
     ctx["intact"] = bool(ctx["signature"]) and ctx["signature"].content_hash == ctx["fingerprint"]
+    ctx["doc_css"] = doc_css()
     html = render_to_string("billing/contract_pdf.html", ctx)
     return HTML(string=html, base_url=None, url_fetcher=URLFetcher(allowed_protocols={"data"}, allow_redirects=False)).write_pdf()
 

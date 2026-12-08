@@ -1,0 +1,44 @@
+{% load ws %}{# The agreement as a document: letterhead, parties, key terms, wording, signatures. Shared by the staff page, the client's page and the PDF. #}
+<article class="cdoc" style="--brand:{{ accent }}">
+  <header class="cd-head">
+    <div class="cd-logo">{% if logo_src %}<img src="{{ logo_src }}" alt="{{ co.name }}">{% else %}<b>{{ co.name }}</b>{% endif %}</div>
+    <div class="cd-co"><b>{{ co.name }}</b>{% for l in co.address %}{{ l }}<br>{% endfor %}{% if co.phone %}{{ co.phone }}{% endif %}{% if co.phone and co.email %} · {% endif %}{{ co.email }}{% if co.website %}<br>{{ co.website }}{% endif %}</div>
+  </header>
+  <div class="cd-title">
+    <div><p class="cd-eyebrow">{{ doc_eyebrow }}</p><h1>{{ doc_title }}</h1><p class="cd-sub">Between {{ co.name }} and {{ client.name }}</p></div>
+    <table class="cd-meta">
+      {% if c.number %}<tr><th>Agreement no.</th><td>{{ c.number }}</td></tr>{% endif %}
+      <tr><th>{% if signature %}Signed{% else %}Prepared{% endif %}</th><td>{{ doc_date|date:"F j, Y" }}</td></tr>
+      <tr><th>Status</th><td><span class="cd-tag{% if signature %} ok{% endif %}">{{ doc_status }}</span></td></tr>
+    </table>
+  </div>
+  <div class="cd-parties">
+    <div><p class="cd-label">{{ provider_role }}</p><b>{{ co.name }}</b>{% for l in co.address %}<span>{{ l }}</span>{% endfor %}{% if co.phone %}<span>{{ co.phone }}</span>{% endif %}{% if co.email %}<span>{{ co.email }}</span>{% endif %}</div>
+    <div><p class="cd-label">{{ client_role }}</p><b>{{ client.name }}</b>{% for l in client_lines %}<span>{{ l }}</span>{% endfor %}{% if client_contact %}<span>Attn: {{ client_contact }}</span>{% endif %}</div>
+  </div>
+  {% if summary %}<div class="cd-terms"><p class="cd-label">Key terms</p>
+    <div class="cd-terms-grid">{% for label, value in summary %}<div><small>{{ label }}</small>{{ value }}</div>{% endfor %}</div>
+    {% if price_lines|length > 1 %}<table class="cd-prices">{% for label, amt in price_lines %}<tr><td>{{ label }}</td><td>{{ amt|dollars }}</td></tr>{% endfor %}<tr class="total"><td>Total each month</td><td>{{ c.monthly_rate|dollars }}</td></tr></table>{% endif %}
+  </div>{% endif %}
+  <div class="cd-body">
+    {% for part in parts %}<section class="cd-part{% if not forloop.first %} cd-next{% endif %}">{{ part }}</section>{% empty %}<p class="cd-law">This contract has no wording yet.</p>{% endfor %}
+    {% if law %}<p class="cd-law">{{ law }}</p>{% endif %}
+  </div>
+  <div class="cd-sign">
+    <h4>Signatures</h4>
+    <div class="cd-sign-grid">
+      <div><b class="who">{{ co.name }}</b><span class="as">{{ provider_role }}</span>
+        <div class="cd-line{% if not c.our_signed_at %} empty{% endif %}">{% if c.our_signed_at %}{{ c.our_signer }}{% else %}&nbsp;{% endif %}</div><p class="cd-cap">Signature</p>
+        <table class="cd-rows"><tr><th>Name</th><td>{{ c.our_signer }}</td></tr><tr><th>Title</th><td>{{ c.our_title }}</td></tr><tr><th>Date</th><td>{{ c.our_signed_at|date:"F j, Y" }}</td></tr></table></div>
+      <div><b class="who">{{ client.name }}</b><span class="as">{{ client_role }}</span>
+        <div class="cd-line{% if not signature %} empty{% endif %}">{% if signature %}{{ signature.signed_name }}{% else %}&nbsp;{% endif %}</div><p class="cd-cap">Signature</p>
+        <table class="cd-rows"><tr><th>Name</th><td>{{ signature.signed_name }}</td></tr><tr><th>Title</th><td>{{ signature.signed_title }}</td></tr><tr><th>Date</th><td>{{ signature.created_at|date:"F j, Y" }}</td></tr></table></div>
+    </div>
+  </div>
+  {% if signature %}<div class="cd-record"><p class="cd-label">Electronic signature record</p>
+    Signed by <b>{{ signature.signed_name }}</b>{% if signature.signed_title %}, {{ signature.signed_title }}{% endif %}, for {{ client.name }}<br>
+    When: {{ signature.created_at|date:"F j, Y, g:i:s A T" }}{% if signature.ip %} · From IP address {{ signature.ip }}{% endif %}<br>
+    How: {% if signature.portal_user %}signed in to the client portal as {{ signature.portal_user.email }}{% else %}private signing link emailed by {{ co.name }}{% endif %}; the signer typed their name and confirmed they had read the agreement and were authorized to sign<br>
+    Fingerprint of the signed text (SHA-256): <span class="cd-mono">{{ signature.content_hash }}</span>{% if for_pdf %}<br>
+    {% if intact %}This document matches the text that was signed.{% else %}<b>Warning: this document's text differs from the text that was signed.</b>{% endif %}{% endif %}</div>{% endif %}
+</article>

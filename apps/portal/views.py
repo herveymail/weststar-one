@@ -491,7 +491,8 @@ def contract(request, pk):
             audit(None, "contract_signed", "contracts", c.pk, f"{name} signed {c} in the portal", area="billing")
             _notify_staff(f"Contract signed: {c}", f"Signed by {name}{', ' + title if title else ''} ({pu.client.name})", f"/m/contracts/{c.pk}/")
             return redirect(f"/client-portal/contracts/{c.pk}/")
-    return render(request, "portal/contract.html", _ctx(request, c=c, error=error, signature=c.signatures.order_by("-created_at").first()))
+    from apps.billing.contract_views import doc_context
+    return render(request, "portal/contract.html", {**doc_context(c), **_ctx(request, c=c, error=error, signature=c.signatures.order_by("-created_at").first())})
 
 
 def _policies(pu):

@@ -1,0 +1,90 @@
+/* The agreement as a printed document: used on the staff page, the client's signing page and inside the PDF.
+   Colours are fixed (white paper, dark ink) so it reads the same in every look. */
+.cdoc { --brand: #0A4B85; --ink: #16202e; --soft: #5b6676; --rule: #d5dbe3; --tint: #f4f6f9;
+  background: #fff; color: var(--ink); font: 15px/1.55 "Liberation Serif", Georgia, "Times New Roman", serif; text-align: left;
+  max-width: 880px; margin: 0 auto; padding: 56px 64px 60px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 14px 44px rgba(0,0,0,.22); }
+.cdoc * { box-sizing: border-box; }
+.cdoc a { color: var(--brand); text-decoration: none; }
+.cd-sans, .cd-head, .cd-title, .cd-parties, .cd-terms, .cd-sign, .cd-record, .cd-body h2, .cd-body h3 { font-family: "Liberation Sans", Helvetica, Arial, sans-serif; }
+
+/* Letterhead */
+.cd-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-bottom: 16px; border-bottom: 3px solid var(--brand); position: relative; }
+.cd-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; border-bottom: 1px solid var(--brand); opacity: .45; }
+.cd-logo img { display: block; max-height: 72px; max-width: 250px; }
+.cd-logo b { font-size: 25px; letter-spacing: -.01em; color: var(--brand); }
+.cd-co { text-align: right; font-size: 11.5px; line-height: 1.5; color: var(--soft); }
+.cd-co b { display: block; font-size: 13px; color: var(--ink); }
+
+/* Title */
+.cd-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin: 34px 0 22px; }
+.cd-title .cd-eyebrow { font-size: 10.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--brand); margin: 0 0 6px; }
+.cd-title h1 { font: 700 29px/1.15 "Liberation Sans", Helvetica, Arial, sans-serif; letter-spacing: -.015em; margin: 0; color: var(--ink); }
+.cd-title .cd-sub { font-size: 13px; color: var(--soft); margin: 7px 0 0; }
+.cd-meta { flex: none; font-size: 11.5px; border-collapse: collapse; margin-top: 2px; }
+.cd-meta th { text-align: left; font-weight: 400; color: var(--soft); padding: 2px 14px 2px 0; white-space: nowrap; }
+.cd-meta td { font-weight: 700; padding: 2px 0; white-space: nowrap; }
+.cd-tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 3px; background: #fdf3d7; color: #8a5a00; }
+.cd-tag.ok { background: #dff3e6; color: #17663a; }
+
+/* Parties */
+.cd-parties { display: flex; border: 1px solid var(--rule); border-radius: 4px; margin: 0 0 16px; page-break-inside: avoid; }
+.cd-parties > div { flex: 1 1 0; padding: 14px 18px 15px; font-size: 12.5px; line-height: 1.5; min-width: 0; }
+.cd-parties > div + div { border-left: 1px solid var(--rule); }
+.cd-label { font-size: 9.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); margin: 0 0 5px; }
+.cd-parties b { display: block; font-size: 14.5px; margin-bottom: 2px; }
+.cd-parties span { display: block; color: #354152; }
+.cd-parties .cd-role { color: var(--soft); font-style: italic; margin-top: 4px; }
+
+/* Key terms */
+.cd-terms { background: var(--tint); border-radius: 4px; border-left: 4px solid var(--brand); padding: 13px 4px 4px 18px; margin: 0 0 8px; page-break-inside: avoid; }
+.cd-terms-grid { display: flex; flex-wrap: wrap; }
+.cd-terms-grid > div { width: 33.33%; padding: 0 14px 11px 0; font-size: 13.5px; font-weight: 700; line-height: 1.35; }
+.cd-terms-grid > div small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin-bottom: 2px; }
+.cd-prices { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 2px 0 12px; }
+.cd-prices td { padding: 5px 14px 5px 0; border-top: 1px solid var(--rule); }
+.cd-prices td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cd-prices tr.total td { border-top: 1.5px solid var(--ink); font-weight: 700; }
+
+/* The wording */
+.cd-body { margin-top: 26px; }
+.cd-body h2 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: var(--brand); margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); page-break-after: avoid; }
+.cd-body h3 { font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--ink); margin: 22px 0 7px; page-break-after: avoid; }
+.cd-body h3 .n { display: inline-block; min-width: 26px; color: var(--brand); }
+.cd-body p { margin: 0 0 9px; orphans: 2; widows: 2; }
+.cd-body ul { margin: 0 0 10px; padding-left: 26px; }
+.cd-body li { margin-bottom: 4px; padding-left: 2px; }
+.cd-body li::marker { color: var(--brand); }
+.cd-part + .cd-part { margin-top: 40px; padding-top: 30px; border-top: 3px double var(--rule); }
+.cd-law { color: var(--soft); font-size: 13px; margin-top: 16px; }
+
+/* Signatures */
+.cd-sign { margin-top: 38px; page-break-inside: avoid; }
+.cd-sign h4 { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); margin: 0 0 10px; padding-bottom: 7px; border-bottom: 1px solid var(--rule); }
+.cd-sign-grid { display: flex; gap: 22px; }
+.cd-sign-grid > div { flex: 1 1 0; border: 1px solid var(--rule); border-radius: 4px; padding: 14px 18px 12px; min-width: 0; }
+.cd-sign-grid b.who { display: block; font-size: 13.5px; }
+.cd-sign-grid .as { display: block; font-size: 11px; color: var(--soft); margin-bottom: 8px; }
+.cd-line { border-bottom: 1px solid var(--ink); min-height: 44px; padding: 10px 2px 3px; font: italic 23px/1.1 "Liberation Serif", Georgia, "Times New Roman", serif; color: #14233a; overflow-wrap: anywhere; }
+.cd-line.empty { color: transparent; }
+.cd-cap { font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin: 3px 0 9px; }
+.cd-rows { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cd-rows th { text-align: left; font-weight: 400; color: var(--soft); width: 46px; padding: 3px 0; vertical-align: bottom; }
+.cd-rows td { padding: 3px 0 2px; border-bottom: 1px solid var(--rule); font-weight: 700; height: 22px; }
+
+/* Electronic signature record */
+.cd-record { margin-top: 18px; background: var(--tint); border-radius: 4px; padding: 12px 16px; font-size: 11px; line-height: 1.55; color: #354152; page-break-inside: avoid; }
+.cd-record b { color: var(--ink); }
+.cd-record .cd-label { margin-bottom: 4px; color: var(--brand); }
+.cd-mono { font-family: "Liberation Mono", "Courier New", monospace; font-size: 10px; word-break: break-all; }
+
+/* screen only */
+@media (max-width: 720px) {
+  .cdoc { padding: 28px 20px 32px; font-size: 15.5px; }
+  .cd-head, .cd-title { flex-direction: column; align-items: flex-start; }
+  .cd-co { text-align: left; }
+  .cd-title h1 { font-size: 24px; }
+  .cd-parties, .cd-sign-grid { flex-direction: column; }
+  .cd-parties > div + div { border-left: 0; border-top: 1px solid var(--rule); }
+  .cd-terms-grid > div { width: 50%; }
+}
+@media print { .cdoc { box-shadow: none; padding: 0; max-width: none; } }
