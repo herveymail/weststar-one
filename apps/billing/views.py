@@ -150,7 +150,8 @@ def document_send(request, kind, pk):
         return redirect(f"/billing/{kind}/{pk}/")
     from .models import invoice_link, quote_link
     link = invoice_link(doc) if kind == "invoice" else quote_link(doc)
-    form = {"to": ", ".join(_billing_people(doc.client)), "cc": "", "subject": documents.default_subject(doc, kind),
+    from apps.crm import people
+    form = {"to": ", ".join(_billing_people(doc.client) if kind == "invoice" else people.main_emails(doc.client)), "cc": "", "subject": documents.default_subject(doc, kind),
             "message": documents.default_message(doc, kind), "attach": True}
     error = ""
     if request.method == "POST":
@@ -191,7 +192,6 @@ def contract_send(request, pk):
 
     from django.utils.safestring import mark_safe
 
-    from apps.billing.payments import _billing_people
 
     from .models import Contract, contract_link
     if not can(request.user, "billing", "edit"):
@@ -202,10 +202,10 @@ def contract_send(request, pk):
         return redirect(f"/billing/contract/{pk}/")
     link = contract_link(c)
     company = Setting.get("company.name") or "Weststar MSP"
-    people = c.client.contacts.filter(archived_at__isnull=True, is_primary=True).values_list("email", flat=True)
-    to_default = ", ".join([e for e in people if e] or _billing_people(c.client))
+    from apps.crm import people
+    to_default = ", ".join(people.main_emails(c.client))
     first = ""
-    pc = c.client.contacts.filter(archived_at__isnull=True, is_primary=True).first()
+    pc = people.main_contact(c.client)
     if pc and pc.name:
         first = pc.name.split(" ")[0]
     form = {"to": to_default, "cc": "", "subject": (Setting.get("billing.contract_email_subject", "") or "Please sign: {name} — {company}").replace("{name}", c.name).replace("{number}", c.number or "").replace("{company}", company),

@@ -32,6 +32,54 @@ def _date(v):
         return None
 
 
+# ── Main contact and who gets invoices ──
+@login_required
+def account_contacts(request, pk):
+    """Choose the main contact (contracts, quotes, signing) and who gets invoices — in one place."""
+    from . import people
+    from .models import Contact
+    c = _client(request, pk)
+    error = ""
+    if request.method == "POST":
+        _client(request, pk, "edit")
+        live = Contact.objects.filter(client=c, archived_at__isnull=True)
+        picked = request.POST.get("main", "")
+        main = live.filter(pk=int(picked)).first() if picked.isdigit() else None
+        name, email = request.POST.get("new_name", "").strip()[:200], request.POST.get("new_email", "").strip()[:254]
+        if request.POST.get("main") == "new":
+            from django.core.validators import validate_email
+            try:
+                if email:
+                    validate_email(email)
+            except ValidationError:
+                error = "That email address doesn't look right."
+            if not name:
+                error = "Type the new person's name."
+            if not error:
+                main = Contact.objects.create(client=c, name=name, email=email, title=request.POST.get("new_title", "").strip()[:100],
+                                              phone=request.POST.get("new_phone", "").strip()[:50], role="Decision maker")
+        if not error:
+            before = people.main_contact(c)
+            people.set_main(c, main)
+            ids = request.POST.getlist("billing")
+            if request.POST.get("billing_new") and request.POST.get("main") == "new" and main:
+                ids.append(str(main.pk))
+            people.set_billing(c, ids)
+            who = main.name if main else "nobody"
+            to = ", ".join(people.billing_emails(c)) or "nobody"
+            audit(request, "account_contacts", "client", c.pk, f"{c.name}: main contact {'is now ' + who if main != before else 'stays ' + who}; invoices go to {to}", area="clients")
+            messages.success(request, f"Saved. Contracts and quotes go to {who}; invoices go to {to}.")
+            return redirect(f"/clients/{c.pk}/")
+    return render(request, "crm/_account_contacts_form.html", {"c": c, "people": Contact.objects.filter(client=c, archived_at__isnull=True), "main": people.main_contact(c),
+                                                               "error": error, "post": request.POST})
+
+
+def account_contacts_summary(client) -> dict:
+    from . import people
+    return {"main_contact": people.main_contact(client), "billing_people": people.billing_contacts(client), "billing_emails": people.billing_emails(client),
+            "contact_problems": people.problems(client)}
+
+
 # ── Flags ──
 @login_required
 def flags(request, pk):

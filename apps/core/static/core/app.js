@@ -440,3 +440,11 @@ document.addEventListener('submit', (e) => {
     mirror.addEventListener('input', () => { target.value = mirror.value; }); }
   form.addEventListener('input', sync); form.addEventListener('change', sync); sync();
 })();
+
+// Client page › Who we deal with: picking "Someone new…" opens the fields for the new person.
+document.addEventListener('change', (e) => {
+  const sel = e.target.closest && e.target.closest('select[data-show-new]');
+  if (!sel) return;
+  const box = document.querySelector(sel.dataset.showNew);
+  if (box) { box.hidden = sel.value !== 'new'; if (!box.hidden) box.querySelector('input')?.focus(); }
+});

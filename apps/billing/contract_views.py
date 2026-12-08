@@ -200,7 +200,8 @@ def doc_context(c, for_pdf=False) -> dict:
           "website": (Setting.get("company.website", "") or "").replace("https://", "").replace("http://", "").strip("/")}
     cl = c.client
     town = ", ".join(x for x in (cl.city, " ".join(x for x in (cl.state, cl.zip) if x)) if x)
-    person = cl.contacts.filter(archived_at__isnull=True, is_primary=True).first()
+    from apps.crm import people
+    person = people.main_contact(cl)
     title = DOC_TITLES.get(c.type) or c.name
     baa = c.type == "BAA"
     if sig:

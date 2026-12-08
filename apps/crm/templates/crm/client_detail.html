@@ -29,6 +29,17 @@
     {% if c.address %}<div><div class="label">Address</div>{{ c.address }}{% if c.city %}, {{ c.city }}{% endif %} {{ c.state }} {{ c.zip }}</div>{% endif %}
     {% if c.notes %}<div><div class="label">Internal notes</div><p style="margin:0;white-space:pre-wrap">{{ c.notes }}</p></div>{% endif %}
   </section>
+  <section class="card pad" id="account-contacts" style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:12px">
+    <div class="row"><h2 class="grow">Who we deal with</h2>{% if can_edit_client %}<button class="btn small" hx-get="/clients/{{ c.pk }}/account-contacts/" hx-target="#account-contacts" hx-swap="innerHTML">Change</button>{% endif %}</div>
+    {% for w in contact_problems %}<div class="banner warn" style="margin:0">{{ w }}</div>{% endfor %}
+    <div><div class="label">Main contact — contracts, quotes and signing</div>
+      {% if main_contact %}<b>{{ main_contact.name }}</b>{% if main_contact.title %} <span class="muted">· {{ main_contact.title }}</span>{% endif %}
+      <div class="small">{% if main_contact.email %}<a href="mailto:{{ main_contact.email }}">{{ main_contact.email }}</a>{% else %}<span class="muted">No email</span>{% endif %}{% if main_contact.phone or main_contact.mobile %} · {{ main_contact.phone|default:main_contact.mobile }}{% endif %}</div>
+      {% else %}<span class="muted">Not chosen yet</span>{% endif %}</div>
+    <div><div class="label">Invoices, statements and receipts go to</div>
+      {% for p in billing_people %}<div><b>{{ p.name }}</b> <span class="small">{% if p.email %}{{ p.email }}{% else %}<span class="muted">no email</span>{% endif %}</span>{% if p == main_contact and billing_people|length == 1 %} <span class="small muted">(the main contact)</span>{% endif %}</div>
+      {% empty %}{% if billing_emails %}<span class="small">{{ billing_emails|join:", " }} <span class="muted">(the client's general email)</span></span>{% else %}<span class="muted">Nobody yet</span>{% endif %}{% endfor %}</div>
+  </section>
   {% if tickets is not None %}
   <section class="card" style="flex:1.4 1 380px;min-width:0;overflow:hidden">
     <div style="padding:16px 18px 8px;display:flex;justify-content:space-between"><h2>Recent tickets</h2><span class="small muted">{{ open_tickets }} open</span></div>

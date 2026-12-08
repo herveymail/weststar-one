@@ -42,7 +42,7 @@ def _int(key, default):
 def ensure_customer(client: Client) -> str:
     if client.stripe_customer_id:
         return client.stripe_customer_id
-    email = client.email or next((c.email for c in client.contacts.filter(archived_at__isnull=True).exclude(email="").order_by("-is_primary")), "")
+    email = next(iter(_billing_people(client)), "")
     cus = stripe_api.call("POST", "customers", {"name": client.name, "email": email or None, "metadata": {"client_id": client.pk}},
                           idempotency_key=f"ws1-customer-{client.pk}")
     Client.objects.filter(pk=client.pk).update(stripe_customer_id=cus["id"])
@@ -265,11 +265,9 @@ def run_autopay() -> dict:
 
 # ── emails ──
 def _billing_people(client: Client) -> list[str]:
-    from apps.portal.models import PortalUser
-    to = [u.email for u in PortalUser.objects.filter(client=client, is_active=True) if u.can("billing")]
-    if not to:
-        to = [c.email for c in client.contacts.filter(archived_at__isnull=True, role="Billing").exclude(email="")] or ([client.email] if client.email else [])
-    return list(dict.fromkeys(to))[:5]
+    """Who gets this client's invoices, statements, receipts and reminders (chosen on the client's page)."""
+    from apps.crm import people
+    return people.billing_emails(client)
 
 
 def send_receipt(p: Payment):

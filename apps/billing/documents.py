@@ -27,6 +27,12 @@ def _logo_src(for_pdf: bool) -> str:
         return f"data:{mime};base64,{base64.b64encode(f.read()).decode()}"
 
 
+def _person(doc, kind):
+    """Who the document is addressed to: the billing contact on an invoice, the main contact on a quote."""
+    from apps.crm import people
+    return people.billing_person(doc.client) if kind == "invoice" else (people.main_contact(doc.client) or people.billing_person(doc.client))
+
+
 def _logo_light() -> bool:
     from apps.core.branding import logo_is_light
     return logo_is_light()
@@ -46,7 +52,7 @@ def context(doc, kind: str, for_pdf=False) -> dict:
     elif not is_inv and doc.status in ("Accepted", "Declined"):
         stamp = doc.status.upper()
     pct = Decimal(Setting.get("billing.quote_deposit_pct", "0") or 0) if not is_inv else Decimal(0)
-    contact = doc.client.contacts.filter(archived_at__isnull=True, role="Billing").first() or doc.client.contacts.filter(archived_at__isnull=True, is_primary=True).first()
+    contact = _person(doc, kind)
     terms = fill(Setting.get("billing.invoice_terms" if is_inv else "billing.quote_terms", ""))
     if not is_inv and Setting.get("billing.quote_disclaimer", ""):
         terms = (terms + "\n\n" + fill(Setting.get("billing.quote_disclaimer", ""))).strip()
@@ -127,7 +133,7 @@ def default_subject(doc, kind) -> str:
 
 def default_message(doc, kind) -> str:
     first = ""
-    c = doc.client.contacts.filter(archived_at__isnull=True, role="Billing").first() or doc.client.contacts.filter(archived_at__isnull=True, is_primary=True).first()
+    c = _person(doc, kind)
     if c:
         first = c.name.split(" ")[0]
     hi = f"Hi {first}," if first else "Hello,"

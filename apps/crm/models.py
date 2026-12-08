@@ -87,7 +87,8 @@ class Contact(Record):
     phone = models.CharField(max_length=50, blank=True)
     mobile = models.CharField(max_length=50, blank=True)
     role = models.CharField(max_length=30, choices=C("Decision maker", "Technical", "Billing", "End user", "Other"), default="Other")
-    is_primary = models.BooleanField("Primary contact", default=False)
+    is_primary = models.BooleanField("Main contact", default=False, help_text="The one person contracts and quotes go to, and who signs. Ticking this unticks whoever had it before.")
+    is_billing = models.BooleanField("Gets invoices", default=False, help_text="Invoices, statements, receipts and reminders go to everyone ticked. If nobody is ticked they go to the main contact.")
     notes = models.TextField(blank=True)
 
     class Meta:
@@ -95,6 +96,15 @@ class Contact(Record):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        if self.archived_at:  # someone who has left can't stay the main or billing contact
+            self.is_primary = self.is_billing = False
+        elif not self.pk and self.role == "Billing":  # a new person added as the billing role gets invoices from the start
+            self.is_billing = True
+        super().save(*args, **kwargs)
+        if self.is_primary:  # only ever one main contact per client
+            type(self)._base_manager.filter(client_id=self.client_id, is_primary=True).exclude(pk=self.pk).update(is_primary=False)
 
 
 class Asset(Record):

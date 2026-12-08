@@ -69,6 +69,7 @@ urlpatterns = [
     path("tickets/<int:pk>/delete/", hd.ticket_delete, name="ticket_delete"),
     path("clients/", crm.clients, name="clients"),
     path("clients/<int:pk>/", crm.client_detail, name="client"),
+    path("clients/<int:pk>/account-contacts/", cav.account_contacts, name="client_account_contacts"),
     path("clients/<int:pk>/flags/", cav.flags, name="client_flags"),
     path("clients/<int:pk>/texts/", cav.texts, name="client_texts"),
     path("clients/<int:pk>/texts/<int:text_id>/delete/", cav.text_delete, name="client_text_delete"),

@@ -1,0 +1,24 @@
+<form method="post" action="/clients/{{ c.pk }}/account-contacts/" hx-post="/clients/{{ c.pk }}/account-contacts/" hx-target="#account-contacts" hx-swap="innerHTML" class="stack" id="ac-form">{% csrf_token %}
+  <h2>Who we deal with</h2>
+  {% if error %}<div class="banner bad" role="alert" style="margin:0">{{ error }}</div>{% endif %}
+  <div class="field"><label for="ac-main">Main contact</label>
+    <select id="ac-main" name="main" class="select" data-show-new="#ac-new">
+      <option value="">— Nobody yet —</option>
+      {% for p in people %}<option value="{{ p.pk }}"{% if post.main == p.pk|stringformat:"s" or not post.main and main.pk == p.pk %} selected{% endif %}>{{ p.name }}{% if p.title %} · {{ p.title }}{% endif %}{% if p.email %} — {{ p.email }}{% else %} — no email{% endif %}</option>{% endfor %}
+      <option value="new"{% if post.main == "new" %} selected{% endif %}>+ Someone new…</option>
+    </select>
+    <span class="help">Contracts and quotes are emailed to this person, and they are who signs.</span></div>
+  <div id="ac-new" class="form-grid"{% if post.main != "new" %} hidden{% endif %}>
+    <div class="field"><label for="ac-name">Name *</label><input id="ac-name" name="new_name" class="input" maxlength="200" value="{{ post.new_name }}"></div>
+    <div class="field"><label for="ac-title">Title</label><input id="ac-title" name="new_title" class="input" maxlength="100" value="{{ post.new_title }}"></div>
+    <div class="field"><label for="ac-email">Email</label><input id="ac-email" name="new_email" type="email" class="input" maxlength="254" value="{{ post.new_email }}"></div>
+    <div class="field"><label for="ac-phone">Phone</label><input id="ac-phone" name="new_phone" class="input" maxlength="50" value="{{ post.new_phone }}"></div>
+    <div class="field wide"><label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="billing_new" value="1"{% if post.billing_new %} checked{% endif %}> Also send invoices to this person</label></div>
+  </div>
+  <div class="field"><span class="label" id="ac-bill-l">Invoices, statements and receipts go to</span>
+    {% if people %}<div class="pick-list" role="group" aria-labelledby="ac-bill-l"><div>
+      {% for p in people %}<label><input type="checkbox" name="billing" value="{{ p.pk }}"{% if p.is_billing %} checked{% endif %}> {{ p.name }} <span class="small muted">{{ p.email|default:"no email" }}</span></label>{% endfor %}
+    </div></div>{% else %}<span class="muted small">No contacts on this client yet.</span>{% endif %}
+    <span class="help">Leave them all unticked to send invoices to the main contact.</span></div>
+  <div class="row"><button class="btn primary">Save</button><a class="btn" href="/clients/{{ c.pk }}/">Cancel</a></div>
+</form>
