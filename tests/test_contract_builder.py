@@ -311,3 +311,35 @@ def test_white_logo_gets_a_coloured_band(tmp_path, settings):
     assert 'class="cd-head cd-band"' in render_to_string("billing/_contract_doc.html", views.doc_context(c, for_pdf=True))
     Setting.put("brand.logo", "logo-navy.png")
     assert 'class="cd-head"' in render_to_string("billing/_contract_doc.html", views.doc_context(c, for_pdf=True))
+
+
+@pytest.mark.django_db
+def test_client_links_open_with_a_white_logo(client, tmp_path, settings):
+    """The emailed contract and quote links must open for a client (not signed in) when the logo is a white one."""
+    import os
+    from datetime import date
+    from decimal import Decimal
+
+    from PIL import Image
+
+    from apps.billing.models import Contract, Quote, contract_link, quote_link
+    from apps.core import branding
+    from apps.core.models import Setting
+    from apps.crm.models import Client
+    settings.MEDIA_ROOT = str(tmp_path)
+    os.makedirs(branding._dir(), exist_ok=True)
+    im = Image.new("RGBA", (40, 20), (0, 0, 0, 0))
+    for x in range(5, 35):
+        for y in range(5, 15):
+            im.putpixel((x, y), (255, 255, 255, 255))
+    im.save(os.path.join(branding._dir(), "logo-white2.png"))
+    for logo in ("logo-white2.png", ""):
+        Setting.put("brand.logo", logo)
+        cl = Client.objects.create(name=f"Link Co {logo or 'none'}")
+        c = Contract.objects.create(client=cl, name="MSA — Link Co", type="MSA", status="Sent", terms="## Terms\nBe nice.")
+        url = contract_link(c).split("//", 1)[1].split("/", 1)[1]
+        r = client.get("/" + url)
+        assert r.status_code == 200 and "Sign" in r.content.decode()
+        assert client.get("/" + url + "pdf/").status_code == 200
+        q = Quote.objects.create(client=cl, number=f"Q-{cl.pk}", status="Sent", quote_date=date.today(), total=Decimal("5"))
+        assert client.get("/" + quote_link(q).split("//", 1)[1].split("/", 1)[1]).status_code == 200
