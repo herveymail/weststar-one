@@ -110,7 +110,7 @@ def test_settings_page_and_test_buttons(client):
     assert b"Send test email" in client.get("/settings/email/").content
     r = client.post("/settings/email/test/", {"what": "send", "to": "me@x.test"}, follow=True)
     assert b"Fill in the SMTP" in r.content
-    for page in ("ticket_emails", "sla", "afterhours", "portal", "queues", "portal_groups", "old_settings", "late_fees", "contract_defaults"):
+    for page in ("ticket_emails", "sla", "afterhours", "portal", "queues", "portal_groups", "late_fees", "contract_defaults"):
         assert client.get(f"/settings/{page}/").status_code == 200, page
 
 

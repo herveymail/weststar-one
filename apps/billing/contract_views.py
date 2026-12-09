@@ -91,7 +91,9 @@ def _defaults(request, client=None) -> dict:
 
 def _from_quote(q) -> dict:
     """Start the agreement from what the client accepted: its lines become the charges, its scope the notes. Staff check it before building."""
-    lines = [f"{' '.join(ln.description.split())[:180]}{f' (x{float(ln.qty):g})' if ln.qty != 1 else ''}: {ln.line_total:.2f}" for ln in q.lines.all() if ln.line_total]
+    every = list(q.lines.all())
+    src = [ln for ln in every if ln.monthly] or every  # once lines are marked Monthly, only those become the contract's monthly charges
+    lines = [f"{' '.join(ln.description.split())[:180]}{f' (x{float(ln.qty):g})' if ln.qty != 1 else ''}: {ln.line_total:.2f}" for ln in src if ln.line_total]
     notes = f"As quoted in {q.number or 'our quote'}, accepted by the client." + (f"\n{q.scope.strip()}" if (q.scope or "").strip() else "")
     return {"extra_charges": "\n".join(lines), "service_notes": notes[:4000]}
 

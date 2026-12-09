@@ -159,3 +159,67 @@ def test_recurring_invoices_use_the_number_settings():
     overdue_invoices()
     inv.refresh_from_db()
     assert inv.status == "Sent"
+
+
+@pytest.mark.django_db
+def test_invoice_and_quote_documents_new_layout(client):
+    """Invoices carry a payment slip (a receipt strip once paid); quotes split monthly from one-time and put the deposit on the one-time part."""
+    from datetime import date, timedelta
+    from decimal import Decimal as D
+
+    from apps.billing import documents, quote_math
+    from apps.billing.models import Invoice, InvoiceLine, Payment, Quote, QuoteLine
+    from apps.core.models import Setting
+    from apps.crm.models import Client
+
+    from .helpers import make_user, signed_in
+    Setting.put("security.require_mfa", "nobody")
+    Setting.put("billing.quote_deposit_pct", "50")
+    signed_in(client, make_user("docs@example.com", role="admin"))
+    c = Client.objects.create(name="Layout Co")
+    inv = Invoice.objects.create(client=c, number="INV-9", status="Sent", invoice_date=date.today(), due_date=date.today() + timedelta(days=30))
+    InvoiceLine.objects.create(invoice=inv, description="Managed IT", qty=D("10"), rate=D("100"))
+    inv.recalc()
+    page = client.get(f"/billing/invoice/{inv.pk}/").content.decode()
+    assert "Send this slip with your payment" in page and "Remit to" in page and "Amount enclosed" in page and "Pay online" in page
+    assert documents.pdf(inv, "invoice")[:4] == b"%PDF"
+    Payment.objects.create(client=c, invoice=inv, amount=D("1000"), method="Check", paid_on=date.today(), reference="1042")
+    inv.refresh_from_db()
+    page = client.get(f"/billing/invoice/{inv.pk}/").content.decode()
+    assert "Paid in full" in page and "Payments received" in page and "1042" in page and "Send this slip" not in page
+
+    q = Quote.objects.create(client=c, number="Q-9", status="Sent", quote_date=date.today(), tax_rate=D("10"))
+    QuoteLine.objects.create(quote=q, description="Managed IT", qty=D("10"), rate=D("100"), taxable=False, monthly=True)
+    QuoteLine.objects.create(quote=q, description="Firewall", qty=D("1"), rate=D("1000"), taxable=True)
+    q.recalc()
+    p = quote_math.parts(q)
+    assert p["split"] and p["monthly_total"] == D("1000.00") and p["once_total"] == D("1100.00")
+    assert quote_math.deposit(q, D("50")) == D("550.00")  # half of the one-time part, not of the monthly service
+    page = client.get(f"/billing/quote/{q.pk}/").content.decode()
+    for bit in ("Every month", "One time", "$1,000.00", "$1,100.00", "$550.00", "We send the agreement", "Prepared for"):
+        assert bit in page, bit
+    assert documents.pdf(q, "quote")[:4] == b"%PDF"
+    form = client.get(f"/m/quotes/{q.pk}/", HTTP_HX_REQUEST="true").content.decode()
+    assert "Monthly" in form and "-monthly" in form  # the tick box on each quote line
+    assert "-monthly" not in client.get(f"/m/invoices/{inv.pk}/", HTTP_HX_REQUEST="true").content.decode()
+    from apps.billing.contract_views import _from_quote
+    assert "Managed IT" in _from_quote(q)["extra_charges"] and "Firewall" not in _from_quote(q)["extra_charges"]  # only monthly lines go into the contract
+    plain = Quote.objects.create(client=c, number="Q-10", status="Sent", quote_date=date.today())
+    QuoteLine.objects.create(quote=plain, description="Laptop", qty=D("1"), rate=D("900"))
+    plain.recalc()
+    page = client.get(f"/billing/quote/{plain.pk}/").content.decode()
+    assert "Every month" not in page and "$450.00" in page  # no monthly lines: one table, deposit on the whole
+
+
+@pytest.mark.django_db
+def test_old_settings_and_datto_rmm_are_gone(client):
+    from apps.core.models import Setting
+
+    from .helpers import make_user, signed_in
+    Setting.put("security.require_mfa", "nobody")
+    signed_in(client, make_user("gone@example.com", role="admin"))
+    home = client.get("/settings/").content.decode()
+    assert "Old system settings" not in home and "Datto" not in home
+    assert client.get("/settings/old_settings/").status_code == 404 and client.get("/settings/rmm/").status_code == 404
+    assert client.get("/m/rmm/").status_code == 404
+    assert "Datto" not in client.get("/settings/integrations/").content.decode()

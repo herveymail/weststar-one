@@ -123,7 +123,7 @@ def build_line_formset(module: Module):
     class LineForm(StyledMixin, forms.ModelForm):
         class Meta:
             model = line_model
-            fields = ["description", "qty", "rate", "taxable"]
+            fields = ["description", "qty", "rate", "taxable"] + (["monthly"] if hasattr(line_model, "monthly") else [])
             field_classes = {"qty": Amount, "rate": Amount}
 
         def __init__(self, *a, **kw):

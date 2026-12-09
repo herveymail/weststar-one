@@ -56,7 +56,7 @@ SETTINGS = [
             ("tickets.signoff_breakfix_required", "Break/fix clients must sign off before a ticket can be closed", B, "The customer confirms the work is done, everything works, and they agree to the charges. Techs can override with a reason.")]),
         ("sla", "SLA targets", "Response and resolve times by priority", [("tickets.sla_critical_min", "Critical: respond within (minutes)", I), ("tickets.sla_high_min", "High: respond within (minutes)", I), ("tickets.sla_medium_min", "Medium: respond within (minutes)", I), ("tickets.sla_low_min", "Low: respond within (minutes)", I),
             ("tickets.resolve_critical_hours", "Critical: resolve within (hours)", I), ("tickets.resolve_high_hours", "High: resolve within (hours)", I), ("tickets.resolve_medium_hours", "Medium: resolve within (hours)", I), ("tickets.resolve_low_hours", "Low: resolve within (hours)", I)]),
-        ("email_in", "Email to ticket", "Turn email to support@ into tickets (Google Workspace mailbox)", [H("Mailbox"), ("email.fetch_enabled", "Check the mailbox for new email every minute", B), ("email.imap_user", "Mailbox (e.g. support@weststarmsp.com)", T), ("email.imap_password", "App password for that mailbox", S, "Not needed when the Google mailbox is connected in Settings › Email sending"), ("email.imap_host", "IMAP server", T), ("email.imap_port", "IMAP port", I), ("email.imap_folder", "Folder", T), H("Alert senders", "Monitoring tools (Datto, backups…) send automatic mail; list them here so it still becomes tickets"), ("tickets.alert_senders", "Alert senders (one address or domain per line)", TA), H("Blocked senders", "Email from these never becomes a ticket — for junk, or an old vendor that keeps sending alerts"), ("tickets.blocked_senders", "Blocked senders (one address or domain per line, e.g. alerts@oldvendor.com or oldvendor.com)", TA)]),
+        ("email_in", "Email to ticket", "Turn email to support@ into tickets (Google Workspace mailbox)", [H("Mailbox"), ("email.fetch_enabled", "Check the mailbox for new email every minute", B), ("email.imap_user", "Mailbox (e.g. support@weststarmsp.com)", T), ("email.imap_password", "App password for that mailbox", S, "Not needed when the Google mailbox is connected in Settings › Email sending"), ("email.imap_host", "IMAP server", T), ("email.imap_port", "IMAP port", I), ("email.imap_folder", "Folder", T), H("Alert senders", "Monitoring tools (backups, alerts…) send automatic mail; list them here so it still becomes tickets"), ("tickets.alert_senders", "Alert senders (one address or domain per line)", TA), H("Blocked senders", "Email from these never becomes a ticket — for junk, or an old vendor that keeps sending alerts"), ("tickets.blocked_senders", "Blocked senders (one address or domain per line, e.g. alerts@oldvendor.com or oldvendor.com)", TA)]),
         ("ticket_emails", "Ticket emails", "What clients get by email and the subject lines", [H("Alerts to your team", "Email the techs when a new ticket is waiting. Already-assigned tickets go only to that person. Each person can choose all, only theirs, or none in their Profile."),
             ("tickets.staff_alert", "Email the team when a new ticket comes in", B),
             ("tickets.staff_alert_which", "Which new tickets", SEL, ["client", "all"], "client = ones that came in from clients, email, the portal or monitoring (not ones a staff member typed in). all = every new ticket."),
@@ -122,7 +122,6 @@ SETTINGS = [
             H("Tickets for failed backups"), ("msp360.ticket_on_failure", "Open a ticket when a backup plan fails", B), ("msp360.ticket_priority", "Ticket priority", SEL, ["Critical", "High", "Medium", "Low"]),
             ("msp360.queue", "Put the ticket in", T), ("msp360.overdue_hours", "Treat an overdue plan as failed after", I),
             ("msp360.auto_resolve", "Resolve the ticket automatically when the backup succeeds again", B)]),
-        ("rmm", "Datto RMM", "Device and alert sync (being rebuilt)", [("rmm.api_url", "API URL", T), ("rmm.api_key", "API key", S), ("rmm.api_secret", "API secret", S)]),
         ("ai", "AI assistant", "Ticket triage, summaries, reply drafts and automatic first responses", [H("Connection"), ("ai.provider", "Provider", SEL, ["none", "gemini", "anthropic", "openai", "ollama"]), ("ai.model", "Model (e.g. gemini-2.5-flash)", T), ("ai.api_key", "API key", S), ("ai.base_url", "Server address (Ollama or OpenAI-compatible only)", T),
             H("On tickets"), ("ai.triage", "Suggest category, priority and queue on new tickets", B), ("ai.summary", "Summarize button", B), ("ai.suggest", "Draft reply button", B),
             H("Automatic first response", "Emails new email and portal tickets a helpful first reply with things to try"), ("ai.first_response", "Send an automatic first response", B), ("ai.first_response_when", "When", SEL, ["always", "after_hours"]), ("ai.first_response_skip", "Never for tickets mentioning", T)]),
@@ -139,7 +138,6 @@ SETTINGS = [
         ("support", "System support", "Database size, storage, versions, crashes and clean-up — only for people given access", "support"),
         ("health", "Speed & server health", "Why things are slow: server load, memory, database speed and slow pages", "health"),
         ("import", "Import from old Weststar One", "How to bring tickets and data across", "import"),
-        ("old_settings", "Old system settings", "Every setting from the old Weststar One and where it went", "old_settings"),
     ]),
 ]
 
@@ -203,10 +201,10 @@ TILE_LOOK = {
     "invoice_defaults": ("bi-receipt-cutoff", "#ea580c"), "late_fees": ("bi-hourglass-split", "#dc2626"), "quote_defaults": ("bi-file-earmark-text", "#0891b2"),
     "contract_defaults": ("bi-file-earmark-richtext", "#7c3aed"), "payments": ("bi-credit-card", "#059669"),
     "users": ("bi-people", "#16a34a"), "portal_groups": ("bi-people-fill", "#0d9488"), "signin": ("bi-key", "#7c3aed"),
-    "integrations": ("bi-plug", "#9333ea"), "msp360": ("bi-cloud-check", "#0e7490"), "rmm": ("bi-pc-display-horizontal", "#2563eb"),
+    "integrations": ("bi-plug", "#9333ea"), "msp360": ("bi-cloud-check", "#0e7490"),
     "ai": ("bi-stars", "#9333ea"), "jobs": ("bi-clock-history", "#0d9488"), "offsite": ("bi-cloud-download", "#059669"),
     "my_security": ("bi-shield-lock", "#dc2626"), "audit": ("bi-journal-text", "#6b7280"), "security_log": ("bi-shield-exclamation", "#b91c1c"), "health": ("bi-speedometer2", "#0891b2"), "backups": ("bi-cloud-arrow-up", "#0d9488"), "support": ("bi-tools", "#7c3aed"),
-    "import": ("bi-truck", "#0f766e"), "old_settings": ("bi-archive", "#64748b"),
+    "import": ("bi-truck", "#0f766e"),
 }
 
 

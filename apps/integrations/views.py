@@ -157,7 +157,6 @@ def cards() -> list[dict]:
     # Not rebuilt yet — say so plainly.
     for key, name, desc, url, saved in (
         ("yeastar", "Yeastar phone system", "Call log sync and recordings on tickets and clients.", "/settings/phone/", Setting.get("phone.yeastar_client_id", "")),
-        ("rmm", "Datto RMM", "Devices and alerts per client.", "/settings/rmm/", Setting.get("rmm.api_key", "")),
         ("staffshield", "StaffShield training", "Security training courses and certificates.", "", ""),
         ("zoho_assist", "Zoho Assist", "Start remote sessions from a ticket.", "", ""),
     ):

@@ -253,6 +253,7 @@ class Quote(LinedDocument):
 
 class QuoteLine(Line):
     quote = models.ForeignKey(Quote, on_delete=models.CASCADE, related_name="lines")
+    monthly = models.BooleanField("Monthly", default=False, help_text="Tick for a charge that repeats every month. Unticked lines are one-time (hardware, setup, projects).")
 
 
 class BankTransaction(Record):

@@ -138,9 +138,6 @@ def settings_page(request, page):
     if target == "integrations":
         from apps.integrations.views import hub
         return hub(request)
-    if target == "old_settings":
-        from apps.legacy.views import old_settings
-        return old_settings(request)
     if target == "import":
         from apps.legacy.views import import_page
         return import_page(request)

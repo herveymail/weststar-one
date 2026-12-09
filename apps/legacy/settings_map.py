@@ -1,6 +1,6 @@
 """Old Weststar One settings → new settings. Each old key maps to (new key, how to convert).
 Only copied when the new app doesn't have its own value yet; every old setting is also kept in
-LegacySetting so nothing is lost (Settings › Old system settings)."""
+LegacySetting so nothing is lost."""
 import re
 
 SECRET_KEY_RX = re.compile(r"pass|secret|token|api_key|_key_enc|webhook_url|license_key", re.I)

@@ -1,28 +1,45 @@
 {% load ws %}
 <div class="wsdoc">
+  <div class="wsdoc-main">
   <div class="wsdoc-top">
     <div class="wsdoc-from">
-      {% if logo_src %}<img src="{{ logo_src }}" alt="{{ co.name }}" class="wsdoc-logo{% if logo_light %} wsdoc-logo-band{% endif %}">{% else %}<div class="wsdoc-coname">{{ co.name }}</div>{% endif %}
-      <div class="wsdoc-small">{% if logo_src %}<b>{{ co.name }}</b><br>{% endif %}{{ co.address|linebreaksbr }}{% if co.phone %}<br>{{ co.phone }}{% endif %}{% if co.email %}<br>{{ co.email }}{% endif %}{% if co.website %}<br>{{ co.website }}{% endif %}{% if co.license_number %}<br>License #{{ co.license_number }}{% endif %}</div>
+      {% if logo_src %}<span class="wsdoc-chip{% if logo_light %} dark{% endif %}"><img src="{{ logo_src }}" alt="{{ co.name }}" class="wsdoc-logo"></span>{% else %}<div class="wsdoc-coname">{{ co.name }}</div>{% endif %}
+      <div class="wsdoc-small">{% if logo_src %}<b>{{ co.name }}</b><br>{% endif %}{{ co.address|linebreaksbr }}{% if co.phone or co.email %}<br>{{ co.phone }}{% if co.phone and co.email %} · {% endif %}{{ co.email }}{% endif %}{% if co.website %}<br>{{ co.website }}{% endif %}{% if co.license_number %}<br>License #{{ co.license_number }}{% endif %}</div>
     </div>
     <div class="wsdoc-title">
       <div class="wsdoc-kind">{{ title }}</div>
       <table class="wsdoc-meta">
         <tr><th>{{ title }} #</th><td>{{ doc.number|default:"Draft" }}</td></tr>
         <tr><th>Date</th><td>{{ date|date:"M j, Y" }}</td></tr>
-        {% if due %}<tr><th>{% if kind == "quote" %}Valid until{% else %}Due{% endif %}</th><td>{{ due|date:"M j, Y" }}</td></tr>{% endif %}
+        {% if approval %}<tr><th>Accepted</th><td>{{ approval.created_at|date:"M j, Y" }}</td></tr>
+        {% elif due %}<tr><th>{% if kind == "quote" %}Good until{% else %}Due{% endif %}</th><td>{{ due|date:"M j, Y" }}</td></tr>{% endif %}
         {% if terms_label %}<tr><th>Terms</th><td>{{ terms_label }}</td></tr>{% endif %}
-        {% if kind == "invoice" %}<tr><th>Balance due</th><td><b>{{ balance|dollars }}</b></td></tr>{% endif %}
+        {% if kind == "invoice" %}<tr><th>Balance due</th><td>{{ balance|dollars }}</td></tr>{% endif %}
       </table>
     </div>
   </div>
   {% if stamp %}<div class="wsdoc-stamp {{ stamp|lower }}">{{ stamp }}</div>{% endif %}
   <div class="wsdoc-parties">
-    <div><div class="wsdoc-lbl">Bill to</div><b>{{ doc.client.name }}</b>{% if bill_to_contact %}<br>Attn: {{ bill_to_contact }}{% endif %}
+    <div><div class="wsdoc-lbl">{% if kind == "quote" %}Prepared for{% else %}Bill to{% endif %}</div><b>{{ doc.client.name }}</b>{% if bill_to_contact %}<br>Attn: {{ bill_to_contact }}{% endif %}
       {% if doc.client.address %}<br>{{ doc.client.address }}{% endif %}{% if doc.client.city %}<br>{{ doc.client.city }}, {{ doc.client.state }} {{ doc.client.zip }}{% endif %}
       {% if doc.client.email %}<br>{{ doc.client.email }}{% endif %}</div>
-    {% if doc.scope %}<div><div class="wsdoc-lbl">{% if kind == "quote" %}Scope of work{% else %}Description{% endif %}</div><div class="wsdoc-pre">{{ doc.scope }}</div></div>{% endif %}
   </div>
+  {% if doc.scope %}<div class="wsdoc-scope"><div class="wsdoc-lbl">{% if kind == "quote" %}Scope of work{% else %}Description{% endif %}</div><div class="wsdoc-pre">{{ doc.scope }}</div></div>{% endif %}
+
+  {% if split %}
+  <h3 class="wsdoc-sec">Every month</h3>
+  <table class="wsdoc-lines"><thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
+    <tbody>{% for l in monthly_lines %}<tr><td>{{ l.description }}</td><td class="r">{{ l.qty|floatformat:"-2" }}</td><td class="r">{{ l.rate|dollars }}</td><td class="r">{{ l.line_total|dollars }}</td></tr>{% endfor %}</tbody></table>
+  {% if once_lines %}<h3 class="wsdoc-sec">One time</h3>
+  <table class="wsdoc-lines"><thead class="quiet"><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
+    <tbody>{% for l in once_lines %}<tr><td>{{ l.description }}</td><td class="r">{{ l.qty|floatformat:"-2" }}</td><td class="r">{{ l.rate|dollars }}</td><td class="r">{{ l.line_total|dollars }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  <div class="wsdoc-boxes">
+    <div class="main"><div class="wsdoc-lbl">Every month</div><b>{{ monthly_total|dollars }}</b>starting when service begins</div>
+    {% if once_lines %}<div><div class="wsdoc-lbl">One time{% if doc.tax_amount %} (with {{ tax_label|lower }}){% endif %}</div><b>{{ once_total|dollars }}</b>charged once</div>{% endif %}
+    {% if deposit %}<div><div class="wsdoc-lbl">Deposit due on acceptance</div><b>{{ deposit|dollars }}</b>{{ deposit_pct|floatformat:"-2" }}% of the one-time total</div>{% endif %}
+  </div>
+  {% if doc.tax_amount %}<p class="wsdoc-fine" style="margin-top:6px">Amounts include {{ tax_label|lower }} of {{ doc.tax_amount|dollars }}{% if tax_rate_txt %} ({{ tax_rate_txt }}% on taxable items){% endif %}.</p>{% endif %}
+  {% else %}
   <table class="wsdoc-lines">
     <thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
     <tbody>{% for l in lines %}<tr><td>{{ l.description }}</td><td class="r">{{ l.qty|floatformat:"-2" }}</td><td class="r">{{ l.rate|dollars }}</td><td class="r">{{ l.line_total|dollars }}</td></tr>
@@ -30,21 +47,49 @@
   </table>
   <table class="wsdoc-totals">
     <tr><th>Subtotal</th><td>{{ doc.subtotal|dollars }}</td></tr>
-    {% if doc.tax_amount %}<tr><th>{{ tax_label }}{% if doc.tax_rate %} ({{ doc.tax_rate|floatformat:"-3" }}%){% endif %}</th><td>{{ doc.tax_amount|dollars }}</td></tr>{% endif %}
-    <tr class="big"><th>Total</th><td>{{ doc.total|dollars }}</td></tr>
-    {% if kind == "invoice" and doc.amount_paid %}<tr><th>Paid</th><td>−{{ doc.amount_paid|dollars }}</td></tr><tr class="big"><th>Balance due</th><td>{{ balance|dollars }}</td></tr>{% endif %}
-    {% if kind == "quote" and deposit %}<tr><th>Deposit due on acceptance ({{ deposit_pct }}%)</th><td>{{ deposit|dollars }}</td></tr>{% endif %}
+    {% if doc.tax_amount %}<tr><th>{{ tax_label }}{% if tax_rate_txt %} ({{ tax_rate_txt }}%){% endif %}</th><td>{{ doc.tax_amount|dollars }}</td></tr>{% endif %}
+    {% if kind == "invoice" and doc.amount_paid %}<tr><th>Total</th><td>{{ doc.total|dollars }}</td></tr><tr><th>Paid</th><td>−{{ doc.amount_paid|dollars }}</td></tr><tr class="big"><th>Balance due</th><td>{{ balance|dollars }}</td></tr>
+    {% elif kind == "invoice" %}<tr class="big"><th>Balance due</th><td>{{ doc.total|dollars }}</td></tr>
+    {% else %}<tr class="big"><th>Total</th><td>{{ doc.total|dollars }}</td></tr>{% endif %}
+    {% if kind == "quote" and deposit %}<tr><th>Deposit due on acceptance ({{ deposit_pct|floatformat:"-2" }}%)</th><td>{{ deposit|dollars }}</td></tr>{% endif %}
   </table>
-  {% if pay_url and balance > 0 %}<div class="wsdoc-pay"><b>Pay online:</b> {{ pay_url }}</div>{% endif %}
-  {% if doc.notes %}<div class="wsdoc-block"><div class="wsdoc-lbl">Notes</div><div class="wsdoc-pre">{{ doc.notes }}</div></div>{% endif %}
-  {% if instructions %}<div class="wsdoc-block"><div class="wsdoc-lbl">How to pay</div><div class="wsdoc-pre">{{ instructions }}</div></div>{% endif %}
+  {% endif %}
+
   {% if late_notice %}<div class="wsdoc-late"><b>Past due.</b> {{ late_notice }}</div>{% endif %}
-  {% if terms or late_policy or law %}<div class="wsdoc-block"><div class="wsdoc-lbl">Payment terms</div>
-    {% if late_policy %}<div class="wsdoc-pre wsdoc-fine"><b>{{ late_policy }}</b></div>{% endif %}
-    {% if terms %}<div class="wsdoc-pre wsdoc-fine">{{ terms }}</div>{% endif %}
-    {% if law %}<div class="wsdoc-pre wsdoc-fine">{{ law }}</div>{% endif %}</div>{% endif %}
+  <div class="wsdoc-foot2">
+    {% if kind == "invoice" and pay_url and balance > 0 %}<div><div class="wsdoc-lbl">Pay online</div>Card or bank transfer — no sign-in needed.<br><a class="wsdoc-btn" href="{{ pay_url }}">Pay online</a></div>
+    {% elif kind == "quote" and open_quote %}<div><div class="wsdoc-lbl">Accept online</div>Use the button in your email to accept or decline — no sign-in needed.</div>{% endif %}
+    {% if instructions and balance > 0 %}<div><div class="wsdoc-lbl">Other ways to pay</div><div class="wsdoc-pre">{{ instructions }}</div></div>{% endif %}
+    {% if terms or late_policy or law %}<div><div class="wsdoc-lbl">Terms</div>
+      {% if late_policy %}<div class="wsdoc-pre wsdoc-fine"><b>{{ late_policy }}</b></div>{% endif %}
+      {% if terms %}<div class="wsdoc-pre wsdoc-fine">{{ terms }}</div>{% endif %}
+      {% if law %}<div class="wsdoc-pre wsdoc-fine">{{ law }}</div>{% endif %}</div>{% endif %}
+  </div>
+  {% if doc.notes %}<div class="wsdoc-block"><div class="wsdoc-lbl">Notes</div><div class="wsdoc-pre">{{ doc.notes }}</div></div>{% endif %}
   {% if legal_html %}<p class="wsdoc-fine" style="margin-top:10px">This {{ title|lower }} is subject to the Terms &amp; Conditions on the following page.</p>{% endif %}
   {% if footer %}<div class="wsdoc-foot">{{ footer }}</div>{% endif %}
+
+  </div>
+  {# The strip at the foot of the page: a payment slip, a receipt, the next steps, or the acceptance record. #}
+  {% if kind == "invoice" and paid_up %}
+  <div class="wsdoc-bottom good"><div><div class="wsdoc-lbl">Payments received</div>{% for p in payments %}{{ p.paid_on|date:"M j, Y" }} · {{ p.method }}{% if p.reference %} {{ p.reference|truncatechars:24 }}{% endif %} · {{ p.amount|dollars }}<br>{% empty %}—{% endfor %}</div>
+    <div><div class="wsdoc-lbl">Status</div><b class="wsdoc-big">Paid in full</b><br>Thank you!</div>
+    <div><div class="wsdoc-lbl">Questions?</div>{{ co.phone }}{% if co.phone and co.email %}<br>{% endif %}{{ co.email }}</div></div>
+  {% elif kind == "invoice" and slip %}
+  <div class="wsdoc-bottom slip"><span class="wsdoc-cut">✂ Paying by check? Send this slip with your payment</span>
+    <div><div class="wsdoc-lbl">Remit to</div><b>{{ co.name }}</b><br>{{ co.address|linebreaksbr }}</div>
+    <div><div class="wsdoc-lbl">Client</div><b>{{ doc.client.name }}</b><div class="wsdoc-lbl" style="margin-top:8px">Invoice</div><b>{{ doc.number }}</b>{% if due %} · due {{ due|date:"M j, Y" }}{% endif %}</div>
+    <div class="wsdoc-two"><div><div class="wsdoc-lbl">Balance due</div><div class="wsdoc-box">{{ balance|dollars }}</div></div><div><div class="wsdoc-lbl">Amount enclosed</div><div class="wsdoc-box">$</div></div></div></div>
+  {% elif kind == "quote" and approval %}
+  <div class="wsdoc-bottom good"><div><div class="wsdoc-lbl">Accepted by</div><div class="wsdoc-sig">{{ approval.signed_name }}</div>{{ doc.client.name }}</div>
+    <div><div class="wsdoc-lbl">Electronic record</div>{{ approval.created_at|date:"M j, Y, g:i A T" }}{% if approval.ip %}<br>IP address {{ approval.ip }}{% endif %}<br>{% if approval.portal_user %}Client portal ({{ approval.portal_user.email }}){% else %}Emailed link{% endif %}</div>
+    <div><div class="wsdoc-lbl">Next</div>{% for k in after.contracts %}Agreement {{ k.number|default:k.name }} · {{ k.status }}<br>{% endfor %}{% if after.deposit %}Deposit invoice {{ after.deposit.number }} · {{ after.deposit.total|dollars }}{% elif not after.contracts %}We'll be in touch to schedule the work.{% endif %}</div></div>
+  {% elif kind == "quote" and next_steps %}
+  <div class="wsdoc-bottom steps"><div><i>1</i><span><b>You accept</b><br>Online from the email, or reply to us.</span></div>
+    <div><i>2</i><span><b>We send the agreement</b><br>You sign it online in a couple of minutes.</span></div>
+    <div><i>3</i><span><b>We schedule the work</b><br>We call you to pick a start date.</span></div></div>
+  {% endif %}
+
   {% if legal_html %}<section class="wsdoc-legal">
     <div class="wsdoc-legal-head"><span>{{ co.name }}</span><span>{{ title }} {{ doc.number }} · Terms &amp; Conditions</span></div>
     {{ legal_html }}

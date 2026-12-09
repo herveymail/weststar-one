@@ -1,44 +1,66 @@
-.wsdoc { --acc: #0A4B85; font-family: Inter, "Helvetica Neue", Arial, "DejaVu Sans", sans-serif; color: #101828; font-size: 13px; line-height: 1.5; background: #fff; position: relative; }
-.wsdoc-top { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; padding-bottom: 18px; border-bottom: 3px solid var(--acc); }
-.wsdoc-logo { max-height: 64px; max-width: 240px; display: block; margin-bottom: 8px; }
-.wsdoc-logo-band { background: var(--acc); padding: 12px 16px; border-radius: 4px; max-height: 84px; max-width: 270px; box-sizing: border-box; }
-.wsdoc-coname { font-size: 22px; font-weight: 700; color: var(--acc); margin-bottom: 6px; }
-.wsdoc-small { color: #475467; font-size: 12px; }
-.wsdoc-kind { font-size: 30px; font-weight: 700; letter-spacing: .02em; color: var(--acc); text-transform: uppercase; text-align: right; margin-bottom: 6px; }
-.wsdoc-meta { border-collapse: collapse; margin-left: auto; font-size: 12px; }
-.wsdoc-meta th { text-align: left; color: #667085; font-weight: 500; padding: 2px 14px 2px 0; }
-.wsdoc-meta td { text-align: right; padding: 2px 0; }
-.wsdoc-parties { display: flex; gap: 32px; margin: 22px 0; }
-.wsdoc-parties > div { flex: 1 1 0; }
-.wsdoc-lbl { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #667085; margin-bottom: 4px; }
+/* Invoices and quotes as the client sees them (page, public link, PDF). --acc is the brand colour (buttons); --navy carries the structure. */
+.wsdoc { --acc: #0A4B85; --navy: #0b2a3f; --soft: #667383; --rule: #dfe4ea; --tint: #f5f6f8; font-family: Inter, "Liberation Sans", "Helvetica Neue", Arial, "DejaVu Sans", sans-serif; color: #1c2530; font-size: 13px; line-height: 1.5; background: #fff; position: relative; }
+.wsdoc-top { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; }
+.wsdoc-chip { display: inline-block; margin-bottom: 8px; } .wsdoc-chip.dark { background: var(--navy); padding: 12px 16px; border-radius: 4px; }
+.wsdoc-logo { max-height: 56px; max-width: 230px; display: block; } .wsdoc-chip.dark .wsdoc-logo { max-height: 40px; max-width: 200px; }
+.wsdoc-coname { font-size: 22px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+.wsdoc-small { color: var(--soft); font-size: 11.5px; line-height: 1.5; } .wsdoc-small b { color: #3a4654; }
+.wsdoc-kind { font-size: 25px; font-weight: 700; letter-spacing: .04em; color: var(--navy); text-transform: uppercase; text-align: right; margin-bottom: 6px; line-height: 1.1; }
+.wsdoc-meta { border-collapse: collapse; margin-left: auto; font-size: 12.5px; }
+.wsdoc-meta th { text-align: right; color: var(--soft); font-weight: 400; padding: 2px 18px 2px 0; }
+.wsdoc-meta td { text-align: right; padding: 2px 0; font-weight: 700; }
+.wsdoc-parties { display: flex; gap: 32px; margin: 22px 0 18px; } .wsdoc-parties > div { flex: 1 1 0; }
+.wsdoc-scope { margin: 0 0 16px; }
+.wsdoc-lbl { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin-bottom: 4px; }
 .wsdoc-pre { white-space: pre-wrap; }
-.wsdoc-lines { width: 100%; border-collapse: collapse; margin-top: 6px; }
-.wsdoc-lines th { background: var(--acc); color: #fff; text-align: left; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; padding: 8px 10px; }
-.wsdoc-lines td { padding: 9px 10px; border-bottom: 1px solid #EAECF0; vertical-align: top; }
-.wsdoc-lines tbody tr:nth-child(even) td { background: #F9FAFB; }
+.wsdoc-sec { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--navy); margin: 18px 0 0; padding-bottom: 5px; border-bottom: 1.5px solid var(--navy); }
+.wsdoc-lines { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.wsdoc-lines th { text-align: left; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); font-weight: 700; padding: 8px 10px; border-bottom: 1.5px solid #1c2530; }
+.wsdoc-sec + .wsdoc-lines { margin-top: 0; } .wsdoc-sec + .wsdoc-lines th { border-bottom: 1px solid var(--rule); padding-top: 6px; padding-bottom: 5px; }
+.wsdoc-lines td { padding: 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.wsdoc-lines td:first-child { font-weight: 600; white-space: pre-wrap; }
+.wsdoc-lines tr { page-break-inside: avoid; }
 .wsdoc .r { text-align: right; white-space: nowrap; }
-.wsdoc-empty { color: #98A2B3; text-align: center; }
-.wsdoc-totals { margin: 14px 0 0 auto; border-collapse: collapse; min-width: 300px; }
-.wsdoc-totals th { text-align: left; font-weight: 500; color: #475467; padding: 4px 18px 4px 0; }
-.wsdoc-totals td { text-align: right; padding: 4px 0; white-space: nowrap; }
-.wsdoc-totals tr.big th, .wsdoc-totals tr.big td { font-size: 16px; font-weight: 700; color: #101828; border-top: 2px solid #101828; padding-top: 8px; }
-.wsdoc-pay { margin-top: 18px; padding: 10px 14px; border-radius: 8px; background: #F0F6FF; color: #0A4B85; }
+.wsdoc-empty { color: #98A2B3; text-align: center; font-weight: 400 !important; }
+.wsdoc-totals { margin: 14px 0 0 auto; border-collapse: collapse; min-width: 290px; page-break-inside: avoid; }
+.wsdoc-totals th { text-align: left; font-weight: 400; padding: 5px 18px 5px 10px; }
+.wsdoc-totals td { text-align: right; padding: 5px 10px 5px 0; white-space: nowrap; }
+.wsdoc-totals tr.big th, .wsdoc-totals tr.big td { font-size: 16px; font-weight: 700; border-top: 1.5px solid #1c2530; padding-top: 9px; }
+.wsdoc-boxes { display: flex; gap: 14px; margin-top: 16px; page-break-inside: avoid; }
+.wsdoc-boxes > div { flex: 1 1 0; border: 1px solid var(--rule); border-radius: 4px; padding: 10px 14px; font-size: 12px; }
+.wsdoc-boxes b { font-size: 19px; display: block; line-height: 1.3; }
+.wsdoc-boxes .main { background: var(--navy); border-color: var(--navy); color: #fff; } .wsdoc-boxes .main .wsdoc-lbl { color: #b9cad8; }
+.wsdoc-foot2 { display: flex; gap: 30px; margin-top: 22px; font-size: 12px; color: #3a4654; page-break-inside: avoid; } .wsdoc-foot2 > div { flex: 1 1 0; min-width: 0; }
+.wsdoc-btn { display: inline-block; background: var(--acc); color: #fff !important; font-weight: 700; padding: 8px 18px; border-radius: 5px; margin-top: 8px; text-decoration: none; }
 .wsdoc-block { margin-top: 18px; }
-.wsdoc-fine { font-size: 11px; color: #475467; }
-.wsdoc-fine + .wsdoc-fine { margin-top: 6px; }
-.wsdoc-late { margin-top: 16px; padding: 10px 14px; border-radius: 8px; background: #FEF3F2; color: #A11D34; border: 1px solid #FDA29B; font-size: 12.5px; line-height: 1.45; }
-.wsdoc-foot { margin-top: 26px; padding-top: 12px; border-top: 1px solid #EAECF0; text-align: center; color: #667085; font-size: 12px; }
-.wsdoc-stamp { position: absolute; top: 200px; right: 40px; transform: rotate(-12deg); border: 4px solid; border-radius: 8px; padding: 4px 16px; font-size: 26px; font-weight: 800; letter-spacing: .1em; opacity: .75; }
-.wsdoc-stamp.paid, .wsdoc-stamp.accepted { color: #067647; }
+.wsdoc-fine { font-size: 11px; color: #475467; } .wsdoc-fine + .wsdoc-fine { margin-top: 6px; }
+.wsdoc-late { margin-top: 16px; padding: 10px 14px; border-radius: 6px; background: #FEF3F2; color: #A11D34; border: 1px solid #FDA29B; font-size: 12.5px; line-height: 1.45; }
+.wsdoc-foot { margin-top: 22px; padding-top: 10px; border-top: 1px solid var(--rule); color: var(--soft); font-size: 11.5px; }
+.wsdoc-stamp { position: absolute; top: 158px; right: 24px; transform: rotate(-12deg); border: 4px solid; border-radius: 8px; padding: 2px 18px; font-size: 34px; font-weight: 800; letter-spacing: .12em; opacity: .78; }
+.wsdoc-stamp.paid, .wsdoc-stamp.accepted { color: #1f8a4c; }
 .wsdoc-stamp.void, .wsdoc-stamp.declined { color: #B42318; }
-.wsdoc-stamp.overdue { color: #B54708; }
+.wsdoc-stamp.overdue { color: #B54708; font-size: 26px; }
+
+/* The strip at the foot */
+.wsdoc-bottom { position: relative; display: flex; gap: 26px; margin-top: 30px; padding: 16px 20px 18px; font-size: 12px; background: var(--tint); border-top: 2px solid var(--navy); page-break-inside: avoid; }
+.wsdoc-bottom > div { flex: 1 1 0; min-width: 0; }
+.wsdoc-bottom.slip { border-top: 2px dashed #9aa5b1; }
+.wsdoc-cut { position: absolute; top: -9px; left: 18px; background: #fff; padding: 0 8px; font-size: 10.5px; color: var(--soft); }
+.wsdoc-box { border: 1.5px solid #1c2530; background: #fff; padding: 6px 10px; margin-top: 4px; min-height: 31px; font-weight: 700; }
+.wsdoc-two { display: flex; gap: 10px; align-items: flex-end; } .wsdoc-two > div { flex: 1 1 0; }
+.wsdoc-bottom.slip > div:last-child { flex: 1.5 1 0; }
+.wsdoc-bottom.good { background: #eaf6ef; border-top-color: #1f8a4c; } .wsdoc-big { font-size: 18px; color: #17663a; }
+.wsdoc-sig { font: italic 22px/1.2 "Liberation Serif", Georgia, serif; color: #14233a; }
+.wsdoc-bottom.steps > div { display: flex; gap: 10px; }
+.wsdoc-bottom.steps i { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--navy); color: #fff; font-style: normal; font-weight: 700; text-align: center; line-height: 26px; }
 
 /* Terms & Conditions page (Settings › Legal & terms) */
-.wsdoc-legal { margin-top: 34px; padding-top: 18px; border-top: 2px solid var(--acc); font-size: 10.5px; line-height: 1.45; color: #344054; columns: 2; column-gap: 26px; }
+.wsdoc-legal { margin-top: 34px; padding-top: 18px; border-top: 2px solid var(--navy); font-size: 10.5px; line-height: 1.45; color: #344054; columns: 2; column-gap: 26px; }
 .wsdoc-legal-head { column-span: all; display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #667085; margin-bottom: 8px; }
 .wsdoc-legal h3 { font-size: 11px; margin: 10px 0 3px; color: #101828; break-after: avoid; }
-.wsdoc-legal h3:first-of-type { column-span: all; font-size: 15px; color: var(--acc); margin-top: 0; }
+.wsdoc-legal h3:first-of-type { column-span: all; font-size: 15px; color: var(--navy); margin-top: 0; }
 .wsdoc-legal p { margin: 0 0 5px; } .wsdoc-legal ul { margin: 0 0 5px; padding-left: 16px; }
 .wsdoc-sign { column-span: all; display: flex; gap: 22px; margin-top: 22px; }
 .wsdoc-sign div { flex: 1; font-size: 10px; color: #667085; } .wsdoc-sign span { display: block; border-bottom: 1px solid #98A2B3; height: 30px; margin-bottom: 4px; }
 @media print { .wsdoc-legal { break-before: page; border-top: 0; margin-top: 0; } }
+@media (max-width: 640px) { .wsdoc-top, .wsdoc-boxes, .wsdoc-foot2, .wsdoc-bottom { flex-direction: column; } .wsdoc-kind, .wsdoc-meta th, .wsdoc-meta td { text-align: left; } .wsdoc-meta { margin-left: 0; } }

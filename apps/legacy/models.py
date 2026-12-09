@@ -34,7 +34,7 @@ class ImportRun(models.Model):
 
 
 class LegacySetting(models.Model):
-    """Every setting from the old Weststar One, kept for reference (Settings › Old system settings).
+    """Every setting from the old Weststar One, kept for reference.
     `mapped_to` is the new setting it was copied into, if the new app has one."""
     key = models.CharField(max_length=191, unique=True)
     value = models.TextField(blank=True)          # plain settings

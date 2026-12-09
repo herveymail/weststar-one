@@ -24,11 +24,12 @@
   {% if q.scope %}<div class="doc" style="white-space:pre-wrap">{{ q.scope }}</div>{% endif %}
   <div class="table-wrap"><table class="t">
     <thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th style="text-align:right">Amount</th></tr></thead>
-    <tbody>{% for l in lines %}<tr><td>{{ l.description }}</td><td>{{ l.qty|floatformat:"-2" }}</td><td>{{ l.rate|dollars }}</td><td style="text-align:right">{{ l.line_total|dollars }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for l in lines %}<tr><td>{{ l.description }}{% if l.monthly %} <span class="pill wait" style="font-size:11px">every month</span>{% endif %}</td><td>{{ l.qty|floatformat:"-2" }}</td><td>{{ l.rate|dollars }}</td><td style="text-align:right">{{ l.line_total|dollars }}</td></tr>{% endfor %}</tbody>
   </table></div>
   <div class="kv" style="max-width:340px;margin-left:auto"><span>Subtotal</span><span style="text-align:right">{{ q.subtotal|dollars }}</span><span>Tax</span><span style="text-align:right">{{ q.tax_amount|dollars }}</span>
     <span><b>Total</b></span><span style="text-align:right"><b>{{ q.total|dollars }}</b></span>
-    {% if deposit %}<span>Deposit ({{ deposit_pct }}%)</span><span style="text-align:right">{{ deposit|dollars }}</span>{% endif %}</div>
+    {% if qp.split %}<span>Every month</span><span style="text-align:right"><b>{{ qp.monthly_total|dollars }}</b></span><span>One time</span><span style="text-align:right"><b>{{ qp.once_total|dollars }}</b></span>{% endif %}
+    {% if deposit %}<span>Deposit{% if qp.split %} on the one-time part{% endif %} ({{ deposit_pct }}%)</span><span style="text-align:right">{{ deposit|dollars }}</span>{% endif %}</div>
   {% if q.notes %}<p class="muted" style="margin:0;white-space:pre-wrap">{{ q.notes }}</p>{% endif %}
 </section>
 

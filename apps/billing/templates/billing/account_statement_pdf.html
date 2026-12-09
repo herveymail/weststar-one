@@ -2,21 +2,21 @@
 <style>
 @page { size: Letter; margin: 0.7in 0.75in 0.8in; @bottom-left { content: "{{ co.name|addslashes }} · Statement of account"; font: 8pt "Liberation Sans", Arial, sans-serif; color: #5b6676; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "Liberation Sans", Arial, sans-serif; color: #5b6676; } }
 body { font: 10pt/1.45 "Liberation Sans", Helvetica, Arial, sans-serif; color: #16202e; margin: 0; }
-.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20pt; padding-bottom: 12pt; border-bottom: 2.2pt solid {{ accent }}; }
-.head.band { background: {{ accent }}; border: 0; border-radius: 3pt; padding: 14pt 18pt; align-items: center; } .head.band .co, .head.band .co b { color: #fff; }
-.head img { max-height: 52pt; max-width: 190pt; display: block; } .head .name { font-size: 19pt; font-weight: 700; color: {{ accent }}; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20pt; padding-bottom: 12pt; border-bottom: 1.5pt solid #0b2a3f; }
+.chip { display: inline-block; } .chip.dark { background: #0b2a3f; padding: 9pt 12pt; border-radius: 3pt; }
+.head img { max-height: 32pt; max-width: 160pt; display: block; } .head .name { font-size: 19pt; font-weight: 700; color: #0b2a3f; }
 .co { text-align: right; font-size: 8.5pt; color: #5b6676; line-height: 1.5; } .co b { display: block; font-size: 10pt; color: #16202e; }
 h1 { font-size: 20pt; margin: 20pt 0 2pt; letter-spacing: -.01em; } .sub { color: #5b6676; margin: 0 0 14pt; }
 .top { display: flex; gap: 14pt; margin-bottom: 14pt; } .box { flex: 1; border: .8pt solid #d5dbe3; border-radius: 3pt; padding: 9pt 12pt; }
 .lab { font-size: 7pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #5b6676; margin-bottom: 3pt; }
-.sum { display: flex; background: #f4f6f9; border-left: 3pt solid {{ accent }}; border-radius: 3pt; padding: 9pt 12pt; margin-bottom: 14pt; } .sum div { flex: 1; } .sum b { font-size: 13pt; display: block; }
+.sum { display: flex; background: #f4f6f9; border-left: 3pt solid #0b2a3f; border-radius: 3pt; padding: 9pt 12pt; margin-bottom: 14pt; } .sum div { flex: 1; } .sum b { font-size: 13pt; display: block; }
 table { width: 100%; border-collapse: collapse; font-size: 9pt; } th { text-align: left; font-size: 7pt; letter-spacing: .08em; text-transform: uppercase; color: #5b6676; padding: 5pt 6pt; border-bottom: 1pt solid #16202e; }
 td { padding: 5pt 6pt; border-bottom: .5pt solid #e3e7ec; vertical-align: top; } .num { text-align: right; white-space: nowrap; } tr.pay td { color: #44505f; } tr { page-break-inside: avoid; }
 tfoot td { font-weight: 700; border-top: 1pt solid #16202e; border-bottom: 0; } thead { display: table-header-group; }
-.due { margin-top: 14pt; text-align: right; font-size: 12pt; } .due b { font-size: 15pt; color: {{ accent }}; }
+.due { margin-top: 14pt; text-align: right; font-size: 12pt; } .due b { font-size: 15pt; color: #0b2a3f; }
 .note { margin-top: 16pt; font-size: 8pt; color: #5b6676; }
 </style></head><body>
-<div class="head{% if logo_src and logo_light %} band{% endif %}"><div>{% if logo_src %}<img src="{{ logo_src }}" alt="{{ co.name }}">{% else %}<span class="name">{{ co.name }}</span>{% endif %}</div>
+<div class="head"><div>{% if logo_src %}<span class="chip{% if logo_light %} dark{% endif %}"><img src="{{ logo_src }}" alt="{{ co.name }}"></span>{% else %}<span class="name">{{ co.name }}</span>{% endif %}</div>
   <div class="co"><b>{{ co.name }}</b>{% for l in co.address %}{{ l }}<br>{% endfor %}{{ co.phone }}{% if co.phone and co.email %} · {% endif %}{{ co.email }}</div></div>
 <h1>Statement of account</h1>
 <p class="sub">{% if start %}{{ start|date:"F j, Y" }} to {% else %}Through {% endif %}{{ end|date:"F j, Y" }} · prepared {{ today|date:"F j, Y" }}</p>

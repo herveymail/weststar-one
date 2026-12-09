@@ -42,6 +42,7 @@ def context(doc, kind: str, for_pdf=False) -> dict:
     co = {k: Setting.get(f"company.{k}", "") for k in ("name", "address", "phone", "email", "website", "license_number")}
     co["email"] = Setting.get("company.billing_email", "") or co["email"]
     co["name"] = co["name"] or "Weststar MSP"
+    co["website"] = co["website"].replace("https://", "").replace("http://", "").strip("/")
     is_inv = kind == "invoice"
     balance = (doc.total or Decimal(0)) - (getattr(doc, "amount_paid", 0) or Decimal(0)) if is_inv else Decimal(0)
     stamp = ""
@@ -67,13 +68,26 @@ def context(doc, kind: str, for_pdf=False) -> dict:
     law = ""
     if state:
         law = f"This {'invoice' if is_inv else 'quote'} is governed by the laws of the State of {state}" + (f", and any dispute will be heard in {county} County, {state}." if county else ".")
+    from . import quote_math
+    lines = list(doc.lines.all())
+    extra = {"slip": is_inv and balance > 0 and doc.status not in ("Draft", "Void")}
+    if is_inv:
+        extra["payments"] = list(doc.payments.filter(archived_at__isnull=True, status="Succeeded").order_by("paid_on", "pk")) if doc.pk else []
+        extra["paid_up"] = doc.status == "Paid"
+    else:
+        qp = quote_math.parts(doc, lines)
+        extra.update(split=qp["split"], monthly_lines=qp["monthly"], once_lines=qp["once"], monthly_total=qp["monthly_total"], once_total=qp["once_total"],
+                     open_quote=doc.status in ("Draft", "Sent"), next_steps=doc.status in ("Draft", "Sent"))
+        if doc.pk and doc.status in ("Accepted", "Invoiced"):
+            extra["approval"] = doc.approvals.filter(decision="accepted").order_by("-created_at").first()
+            extra["after"] = {"contracts": list(doc.contracts.filter(archived_at__isnull=True)), "deposit": doc.deposit_invoice}
     return {
         "doc": doc, "kind": kind, "title": "Invoice" if is_inv else "Quote", "co": co, "logo_src": _logo_src(for_pdf), "logo_light": _logo_light(),
         "accent": Setting.get("brand.color", "") or "#0A4B85", "page_size": "letter",
         "date": doc.invoice_date if is_inv else doc.quote_date, "due": doc.due_date if is_inv else doc.expires_on,
-        "lines": list(doc.lines.all()), "balance": balance, "stamp": stamp, "bill_to_contact": contact.name if contact else "",
+        "lines": lines, "balance": balance, "today": timezone.localdate(), "tax_rate_txt": f"{float(doc.tax_rate):g}" if doc.tax_rate else "", "stamp": stamp, "bill_to_contact": contact.name if contact else "",
         "tax_label": Setting.get("billing.tax_label", "") or "Tax",
-        "deposit_pct": pct, "deposit": (doc.total * pct / 100).quantize(Decimal("0.01")) if pct and doc.total else 0,
+        "deposit_pct": pct, "deposit": quote_math.deposit(doc, pct) if not is_inv else 0, **extra,
         "pay_url": invoice_link(doc) if is_inv and doc.status not in ("Draft", "Void") else "",
         "instructions": Setting.get("billing.payment_instructions", "") if is_inv else "",
         "terms": terms, "terms_label": terms_label, "law": law,

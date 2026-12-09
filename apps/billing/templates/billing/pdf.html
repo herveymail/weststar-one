@@ -1,6 +1,16 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>{{ title }} {{ doc.number }}</title>
-<style>@page { size: {{ page_size }}; margin: 16mm 14mm 18mm; @bottom-center { content: "{{ co.name }} · {{ title }} {{ doc.number }} · Page " counter(page) " of " counter(pages); font-size: 9px; color: #98A2B3; } }
+<style>@page { size: {{ page_size }}; margin: 12mm 15mm 14mm; @bottom-left { content: "Thank you for your business."; font: 8pt "Liberation Sans", Arial, sans-serif; color: #98A2B3; } @bottom-right { content: "{{ co.name|addslashes }} · {{ title }} {{ doc.number|addslashes }} · Page " counter(page) " of " counter(pages); font: 8pt "Liberation Sans", Arial, sans-serif; color: #98A2B3; } }
 body { margin: 0; }
 {% include "billing/_doc.css" %}
-.wsdoc { --acc: {{ accent }}; }
+.wsdoc { --acc: {{ accent }}; font-size: 9.6pt; }
+/* Print is tighter than the screen so a normal invoice and its slip fit on one page. */
+.wsdoc-parties { margin: 14pt 0 10pt; } .wsdoc-lines td { padding: 6pt 8pt; } .wsdoc-lines th { padding: 5pt 8pt; }
+.wsdoc-totals { margin-top: 8pt; } .wsdoc-totals th, .wsdoc-totals td { padding-top: 2.5pt; padding-bottom: 2.5pt; } .wsdoc-totals tr.big th, .wsdoc-totals tr.big td { padding-top: 6pt; }
+.wsdoc-foot2 { margin-top: 12pt; } .wsdoc-boxes { margin-top: 10pt; } .wsdoc-sec { margin-top: 12pt; }
+/* On a one-page document the strip sits at the foot of the page: the part above it is at least this tall. Longer documents just flow. */
+.wsdoc-main { min-height: 205mm; }
+.wsdoc-bottom { margin-top: 4mm; padding: 9pt 14pt 10pt; font-size: 8.6pt; line-height: 1.4; }
+.wsdoc-bottom .wsdoc-lbl { margin-bottom: 2pt; }
+.wsdoc-box { min-height: 0; padding: 3pt 8pt; margin-top: 2pt; }
+.wsdoc-legal { break-before: page; border-top: 0; margin-top: 0; }
 </style></head><body>{% include "billing/_doc.html" %}</body></html>

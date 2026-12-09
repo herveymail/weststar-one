@@ -71,7 +71,7 @@ WIDGETS = {
     # Helpdesk
     "tickets.categories": {"kind": "tags", "sep": "\n", "placeholder": "Add a category"},
     "tickets.work_types": {"kind": "tags", "sep": "\n", "placeholder": "Add a work type"},
-    "tickets.alert_senders": {"kind": "tags", "sep": "\n", "placeholder": "alerts@datto.com or datto.com"},
+    "tickets.alert_senders": {"kind": "tags", "sep": "\n", "placeholder": "alerts@vendor.com or vendor.com"},
     "tickets.email_priority": {"kind": "segment"},
     "tickets.auto_close_days": {"kind": "preset", "presets": [("0", "Never")] + _n("days", 1, 2, 3, 5, 7, 14, 30), "unit": "days"},
     "tickets.sla_critical_min": {"kind": "preset", "presets": _mins(15, 30, 60, 120), "unit": "minutes"},

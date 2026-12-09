@@ -65,7 +65,10 @@ def make_deposit_invoice(q: Quote) -> Invoice | None:
         return None
     if q.deposit_invoice_id:
         return q.deposit_invoice
-    amount = (q.total * pct / 100).quantize(Decimal("0.01"))
+    from .quote_math import deposit
+    amount = deposit(q, pct)  # a share of the one-time part; monthly service isn't paid up front
+    if amount <= 0:
+        return None
     today = timezone.localdate()
     inv = Invoice.objects.create(number=next_number("invoice"), client=q.client, status="Sent", invoice_date=today, due_date=today,
                                  scope=f"Deposit for quote {q.number}", notes=q.scope[:2000] if q.scope else "")
@@ -117,11 +120,12 @@ def quote_page(request, token):
     q.refresh_from_db()
     dep = q.deposit_invoice if q.deposit_invoice_id else None
     pct = deposit_pct()
+    from . import quote_math
     return _private(render(request, "billing/quote_public.html", {
         **_brand(), "q": q, "lines": q.lines.all(), "client": q.client, "base": f"{settings.APP_URL}/quote/{token}/",
         "approval": q.approvals.order_by("-created_at").first(), "error": error, "expired": expired, "done": request.GET.get("done", ""),
         "is_draft": q.status == "Draft", "staff": request.user.is_authenticated,
-        "deposit": (q.total * pct / 100).quantize(Decimal("0.01")) if pct > 0 and q.total else None, "deposit_pct": _pct_txt(pct),
+        "deposit": quote_math.deposit(q, pct) or None, "deposit_pct": _pct_txt(pct), "qp": quote_math.parts(q),
         "deposit_link": invoice_link(dep) if dep and dep.status not in ("Paid", "Void") else "", "deposit_inv": dep,
         "legal_html": legal.html("quote_terms", q.client)}))
 
