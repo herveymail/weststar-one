@@ -155,7 +155,7 @@ class Invoice(LinedDocument):
 
 
 class Payment(Record):
-    METHODS = C("Card", "Bank account (ACH)", "Check", "Cash", "Bank transfer", "Trade account", "Other")
+    METHODS = C("Card", "Bank account (ACH)", "Check", "Cash", "Bank transfer", "Trade account", "Credit on account", "Other")
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="payments", editable=False)
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="payments")
     amount = models.DecimalField(max_digits=12, decimal_places=2)
@@ -166,6 +166,7 @@ class Payment(Record):
     source = models.CharField(max_length=10, choices=C("staff", "online", "autopay"), default="staff", editable=False)
     stripe_payment_intent = models.CharField(max_length=64, blank=True, editable=False, db_index=True)
     receipt_url = models.URLField(max_length=500, blank=True, editable=False)
+    credit = models.ForeignKey("ClientCredit", null=True, blank=True, on_delete=models.PROTECT, related_name="uses", editable=False)
     note = models.CharField(max_length=255, blank=True)
 
     class Meta:
@@ -316,6 +317,7 @@ class Contract(Record):
     recurring = models.ForeignKey("RecurringInvoice", null=True, blank=True, on_delete=models.SET_NULL, related_name="contracts", editable=False)
     quote = models.ForeignKey("Quote", null=True, blank=True, on_delete=models.SET_NULL, related_name="contracts", editable=False,
                               help_text="The accepted quote this agreement was made from.")
+    increase_applied_on = models.DateField(null=True, blank=True, editable=False, help_text="When the yearly price increase was last applied.")
     drive_file_id = models.CharField(max_length=120, blank=True, editable=False)
     drive_link = models.CharField(max_length=300, blank=True, editable=False)
     drive_saved_at = models.DateTimeField(null=True, blank=True, editable=False)
@@ -456,3 +458,44 @@ class InvoiceReminder(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["invoice", "step"], name="one_reminder_per_step")]
         ordering = ["-sent_at"]
+
+
+class ClientCredit(models.Model):
+    """Money a client has with us that isn't tied to an invoice yet: a credit we gave, or a prepayment they made.
+    Applying it to an invoice makes a payment (method "Credit on account") linked back here, so what is left is always amount − used."""
+    KINDS = [("Credit", "Credit (we owe them / goodwill)"), ("Prepayment", "Prepayment (they paid ahead)")]
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="credits")
+    kind = models.CharField(max_length=12, choices=KINDS, default="Credit")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateField()
+    reason = models.CharField(max_length=255)
+    created_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    voided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+
+    def __str__(self):
+        return f"{self.kind} {self.amount} — {self.client}"
+
+    @property
+    def used(self):
+        return sum((p.amount for p in self.uses.filter(archived_at__isnull=True, status="Succeeded")), Decimal(0))
+
+    @property
+    def left(self):
+        return Decimal(0) if self.voided_at else max(Decimal(0), self.amount - self.used)
+
+
+class CollectionNote(models.Model):
+    """What was said when we chased a past-due balance, and any promise to pay."""
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="collection_notes")
+    note = models.CharField(max_length=500)
+    promise_date = models.DateField("Promised to pay by", null=True, blank=True)
+    promise_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    user = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

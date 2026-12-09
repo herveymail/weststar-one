@@ -51,7 +51,8 @@ NAV = [
     ("CRM & Marketing", "CRM", "clients", [("clients", "Clients", "/clients/", "clients")]),
     ("Sales & Marketing", "Sales", "leads", [("leads", "Leads", "/m/leads/", "sales"), ("marketing", "Marketing", "/m/campaigns/", "sales")]),
     ("Billing", "Billing", "invoices", [
-        ("invoices", "Invoices", "/m/invoices/", "billing"), ("ready", "Ready to bill", "/billing/ready/", "billing"),
+        ("billing_home", "Billing home", "/billing/", "billing"), ("invoices", "Invoices", "/m/invoices/", "billing"),
+        ("billing_check", "Billing check", "/billing/check/", "billing"), ("ready", "Ready to bill", "/billing/ready/", "billing"),
         ("receivables", "Receivables", "/billing/ar/", "billing"), ("payments", "Payments", "/m/payments/", "billing"), ("recurring", "Recurring", "/m/recurring/", "billing"),
         ("banking", "Banking", "/m/banking/", "billing"), ("quotes", "Quotes", "/m/quotes/", "billing"),
         ("contracts", "Contracts", "/m/contracts/", "billing"), ("policies", "Policies", "/m/policies/", "billing"),

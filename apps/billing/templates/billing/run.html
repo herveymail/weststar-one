@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% load ws %}
+{% block title %}Month-end run · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Month-end run</h1><span class="muted" style="margin-left:auto">{{ month|date:"F Y" }}</span></div>
+{% include "billing/_hub_nav.html" with here="run" %}
+<section class="card pad acct-sum">
+  <div><div class="label">Sent this month</div><b>{{ sent_total|dollars }}</b><span class="small muted">{{ sent_count }} invoice{{ sent_count|pluralize }}</span></div>
+  <div><div class="label">Drafts to send</div><b>{{ drafts_total|dollars }}</b><span class="small muted">{{ drafts|length }} invoice{{ drafts|length|pluralize }}</span></div>
+  <div><div class="label">Recurring still to come</div><b>{{ due_total|dollars }}</b><span class="small muted">{{ due|length }} this month</span></div>
+  <div><div class="label">Work not invoiced</div><b>{{ unbilled_total|dollars }}</b><span class="small muted"><a href="/billing/ready/">Ready to bill</a></span></div>
+</section>
+{% if not mail_ok %}<div class="banner">Email isn't set up, so invoices can't be sent from here yet (Settings › Email sending).</div>{% endif %}
+
+<section class="card" style="overflow:hidden;margin-bottom:14px"><div class="dash-card-head"><h2>1 · Recurring invoices this month</h2>
+  {% if can_edit %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="generate"><button class="btn small" title="Makes the draft for every schedule whose date has arrived">Make the ones that are due now</button></form>{% endif %}</div>
+  <div class="table-wrap"><table class="grid"><thead><tr><th>Client</th><th>Schedule</th><th>Goes out</th><th>Every</th><th class="num">Total</th></tr></thead><tbody>
+  {% for s in due %}<tr><td><a href="/clients/{{ s.client.pk }}/?tab=Invoices">{{ s.client.name }}</a></td><td><a hx-get="/m/recurring/{{ s.pk }}/" hx-target="#modal" href="#">{{ s.name }}</a></td>
+    <td>{{ s.next_run|date:"M j" }}{% if s.next_run <= today %} <span class="pill warn">due</span>{% endif %}</td><td>{{ s.frequency }}{% if s.autopay %} · AutoPay{% endif %}</td><td class="num">{{ s.total|dollars }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">Every recurring invoice for this month has been made.</td></tr>{% endfor %}</tbody></table></div>
+  <p class="small muted" style="margin:8px 18px 14px">Recurring invoices are made automatically as drafts on their date. They are not sent until you send them below.</p>
+</section>
+
+<form method="post" class="card" style="overflow:hidden;margin-bottom:14px">{% csrf_token %}<input type="hidden" name="action" value="send">
+  <div class="dash-card-head"><h2>2 · Drafts ready to send</h2>{% if can_edit and drafts %}<button class="btn primary small"{% if not mail_ok %} disabled{% endif %} data-confirm="Email the ticked invoices to each client's billing contact now?">Send the ticked invoices</button>{% endif %}</div>
+  <div class="table-wrap"><table class="grid"><thead><tr><th style="width:34px"><span class="sr">Send</span></th><th>Invoice</th><th>Client</th><th>Date</th><th>Goes to</th><th class="num">Total</th></tr></thead><tbody>
+  {% for d in drafts %}<tr><td><input type="checkbox" name="invoice" value="{{ d.pk }}" aria-label="Send {{ d.number }}"{% if d.to and d.total %} checked{% else %} disabled{% endif %}></td>
+    <td><a href="/billing/invoice/{{ d.pk }}/">{{ d.number }}</a></td><td>{{ d.client.name }}</td><td>{{ d.invoice_date|date:"M j" }}</td>
+    <td class="small">{% if d.to %}{{ d.to|join:", " }}{% else %}<span class="bad-text">No billing email — set one on the client</span>{% endif %}</td><td class="num">{% if d.total %}{{ d.total|dollars }}{% else %}<span class="muted">empty</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">No drafts are waiting.</td></tr>{% endfor %}</tbody></table></div>
+  <p class="small muted" style="margin:8px 18px 14px">Each invoice goes to the client's billing contact with the standard invoice email and the PDF attached. Open one first if you want to read it or change the message.</p>
+</form>
+
+<section class="card pad"><h2 style="margin:0 0 6px">3 · Work not invoiced yet</h2>
+  {% if unbilled_clients %}<p style="margin:0 0 10px">{{ unbilled_total|dollars }} of ticket time, mileage and parts for {{ unbilled_clients }} client{{ unbilled_clients|pluralize }} hasn't been put on an invoice.</p>
+  <a class="btn" href="/billing/ready/">Open Ready to bill</a>{% else %}<p class="muted" style="margin:0">Nothing is waiting.</p>{% endif %}
+</section>
+{% endblock %}

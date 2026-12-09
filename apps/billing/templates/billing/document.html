@@ -24,6 +24,7 @@
         {% if kind == "invoice" %}<div><div class="label">Balance</div><b>{{ balance|dollars }}</b></div>{% endif %}
         {% if kind == "invoice" and doc.client.autopay_enabled %}<div><div class="label">AutoPay</div>{{ doc.client.autopay_label }}</div>{% endif %}</div>
       {% if doc.autopay_error %}<div class="banner">{{ doc.autopay_error }}</div>{% endif %}
+      {% if kind == "invoice" and credit_left > 0 and balance > 0 and doc.status != "Draft" and doc.status != "Void" and can_edit %}<form method="post" action="/billing/invoice/{{ doc.pk }}/apply-credit/" class="banner info" style="margin:0;display:flex;gap:10px;align-items:center">{% csrf_token %}<span class="grow">This client has <b>{{ credit_left|dollars }}</b> of credit on account.</span><button class="btn small">Apply credit</button></form>{% endif %}
     </section>
     {% if kind == "invoice" %}
     <section class="card" style="overflow:hidden"><div class="dash-card-head"><h2>Payments</h2></div>

@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% load ws %}
+{% block title %}Billing check · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Billing check</h1><span class="muted" style="margin-left:auto">As of {{ today|date:"M j, Y" }}</span></div>
+{% include "billing/_hub_nav.html" with here="check" %}
+<section class="card pad acct-sum">
+  <div><div class="label">Contracts say</div><b>{{ expected|dollars }}</b><span class="small muted">a month</span></div>
+  <div><div class="label">Recurring invoices bill</div><b>{{ billed|dollars }}</b><span class="small muted">a month, before tax</span></div>
+  <div><div class="label">Not being billed</div><b{% if under > 0 %} class="bad-text"{% endif %}>{{ under|dollars }}</b><span class="small muted">a month, estimated</span></div>
+  <div><div class="label">Billed over contract</div><b{% if over > 0 %} class="warn-text"{% endif %}>{{ over|dollars }}</b><span class="small muted">a month</span></div>
+  <div class="acct-acts"><a class="btn{% if show != 'all' %} primary{% endif %}" href="/billing/check/">To look at ({{ problems }})</a><a class="btn{% if show == 'all' %} primary{% endif %}" href="/billing/check/?show=all">Everyone ({{ rows|length }})</a></div>
+</section>
+<p class="small muted" style="margin:0 0 12px">For each client with a managed contract or a recurring invoice: what the contract says, what is on file (contacts ticked as billed users, active computers and servers in Assets, devices on MSP360 backup) and what the recurring invoice bills. The counts are only as good as the Contacts and Assets lists — when you have confirmed a client by hand, mark it checked.</p>
+{% for r in shown %}
+<section class="card pad chk{% if r.ok %} ok{% endif %}">
+  <div class="chk-head">
+    <div class="grow"><a href="/clients/{{ r.client.pk }}/?tab=Invoices"><b>{{ r.client.name }}</b></a>
+      <div class="small muted">{% if r.contract %}<a href="/billing/contract/{{ r.contract.pk }}/">{{ r.contract.number|default:r.contract.name }}</a>{% else %}No managed contract{% endif %}{% if r.last %} · last invoice <a href="/billing/invoice/{{ r.last.pk }}/">{{ r.last.number }}</a> {{ r.last.invoice_date|date:"M j" }} ({{ r.last.total|dollars }}){% else %} · never invoiced{% endif %}</div></div>
+    <div class="chk-nums"><span><small>Contract</small>{{ r.expected|dollars }}</span><span><small>Billed</small>{{ r.billed|dollars }}</span>
+      <span><small>Users</small>{{ r.have.users }}{% if r.contract.users %} / {{ r.contract.users }}{% endif %}</span><span><small>Computers</small>{{ r.have.computers }}{% if r.contract.workstations %} / {{ r.contract.workstations }}{% endif %}</span>
+      <span><small>Servers</small>{{ r.have.servers }}{% if r.contract.servers %} / {{ r.contract.servers }}{% endif %}</span><span><small>On backup</small>{{ r.have.backups }}</span></div>
+    {% if r.ok %}<span class="pill good">Matches</span>{% elif r.lost %}<span class="pill bad">−{{ r.lost|dollars }}/mo</span>{% else %}<span class="pill warn">Check</span>{% endif %}
+  </div>
+  {% if r.usage %}<div class="small">Included hours this month: <b>{{ r.usage.used|floatformat:"-2" }}</b> of {{ r.usage.included|floatformat:"-2" }} used{% if r.usage.over > 0 %} — <span class="bad-text"><b>{{ r.usage.over|floatformat:"-2" }} over</b> ({{ r.usage.over_amount|dollars }} at the overage rate)</span>{% else %} · {{ r.usage.left|floatformat:"-2" }} left{% endif %}</div>{% endif %}
+  {% if r.issues %}<ul class="chk-issues">{% for i in r.issues %}<li class="{{ i.kind }}">{{ i.text }}{% if i.amount %} <b>{% if i.kind == "over" %}+{% elif i.kind == "bad" %}−{% endif %}{{ i.amount|dollars }}{% if i.kind != "warn" %} a month{% endif %}</b>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <div class="chk-foot small">
+    <span class="muted">{% if r.checked %}Checked by hand {{ r.checked|date:"M j, Y" }}{% if r.client.billing_check_note %} — {{ r.client.billing_check_note }}{% endif %}{% if r.stale %} (over 90 days ago){% endif %}{% else %}Never checked by hand{% endif %}</span>
+    {% if can_edit %}<form method="post" class="row" style="gap:6px;margin-left:auto">{% csrf_token %}<input type="hidden" name="client" value="{{ r.client.pk }}"><input type="hidden" name="show" value="{{ show }}">
+      <label class="sr" for="n{{ r.client.pk }}">Note</label><input id="n{{ r.client.pk }}" name="note" class="input" style="width:230px;height:30px" maxlength="300" placeholder="Note (optional)"><button class="btn small">Mark checked</button></form>{% endif %}
+  </div>
+</section>
+{% empty %}<div class="card pad"><b>{% if rows %}Every client matches their contract.{% else %}No clients have a managed contract or a recurring invoice yet.{% endif %}</b>{% if rows %} <a href="?show=all">Show everyone</a>.{% endif %}</div>
+{% endfor %}
+{% endblock %}

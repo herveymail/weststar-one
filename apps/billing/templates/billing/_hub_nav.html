@@ -1,0 +1,3 @@
+{% load ws %}<nav class="hub-nav no-print" aria-label="Billing tools">
+  {% for k, label, url in "home:Billing home:/billing/,check:Billing check:/billing/check/,run:Month-end run:/billing/run/,ready:Ready to bill:/billing/ready/,ar:Receivables:/billing/ar/,inc:Increases & renewals:/billing/increases/,profit:Profit:/billing/profit/"|split_triples %}<a href="{{ url }}"{% if here == k %} class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>

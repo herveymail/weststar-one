@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load ws %}
+{% block title %}Billing home · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Billing home</h1></div>
+{% include "billing/_hub_nav.html" with here="home" %}
+<div class="hub-grid">
+  <a class="card pad hub-card{% if check.problems %} bad{% else %} good{% endif %}" href="/billing/check/">
+    <span class="label">Billing check</span>
+    <b>{% if check.problems %}{{ check.problems }} client{{ check.problems|pluralize }} to look at{% else %}All clients match{% endif %}</b>
+    <span class="small">{% if check.under %}About <b>{{ check.under|dollars }}</b> a month not being billed. {% endif %}{{ check.clean }} of {{ check.rows|length }} monthly clients match their contract.</span></a>
+  <a class="card pad hub-card" href="/billing/run/">
+    <span class="label">Month-end run · {{ run.month|date:"F" }}</span>
+    <b>{{ run.drafts|length }} draft{{ run.drafts|length|pluralize }} to send</b>
+    <span class="small">{{ run.drafts_total|dollars }} waiting · {{ run.due|length }} recurring still to be made ({{ run.due_total|dollars }}) · {{ run.sent_count }} sent this month ({{ run.sent_total|dollars }})</span></a>
+  <a class="card pad hub-card{% if run.unbilled_clients %} warn{% endif %}" href="/billing/ready/">
+    <span class="label">Work not invoiced yet</span>
+    <b>{{ run.unbilled_total|dollars }}</b>
+    <span class="small">Ticket time, mileage and parts for {{ run.unbilled_clients }} client{{ run.unbilled_clients|pluralize }}, ready to turn into invoices.</span></a>
+  <a class="card pad hub-card{% if late > 0 %} warn{% endif %}" href="/billing/ar/">
+    <span class="label">Receivables</span>
+    <b>{{ owed|dollars }} owed</b>
+    <span class="small">{% if late > 0 %}<b>{{ late|dollars }}</b> of it is past due.{% else %}Nothing is past due.{% endif %} Notes and promises to pay are kept there.</span></a>
+  <a class="card pad hub-card{% if over_hours %} warn{% endif %}" href="/billing/check/?show=all">
+    <span class="label">Included hours · {{ run.month|date:"F" }}</span>
+    <b>{% if over_hours %}{{ over_hours|length }} client{{ over_hours|length|pluralize }} over{% else %}Nobody is over{% endif %}</b>
+    <span class="small">{% for r in over_hours|slice:":3" %}{{ r.client.name }}: {{ r.usage.over|floatformat:"-2" }} h over ({{ r.usage.over_amount|dollars }}){% if not forloop.last %} · {% endif %}{% empty %}Clients with a set number of hours are inside them this month.{% endfor %}</span></a>
+  <a class="card pad hub-card{% if increases %} warn{% endif %}" href="/billing/increases/">
+    <span class="label">Increases &amp; renewals</span>
+    <b>{{ increases|length }} increase{{ increases|length|pluralize }} due · {{ renewals|length }} renewal{{ renewals|length|pluralize }}</b>
+    <span class="small">Yearly price increases coming up in 60 days, and contracts that end or renew in 90.</span></a>
+  <a class="card pad hub-card" href="/billing/profit/">
+    <span class="label">Profit per client</span>
+    <b>Who is under-priced?</b>
+    <span class="small">What each client paid against the hours spent on them.</span></a>
+  <div class="card pad hub-card">
+    <span class="label">Credits on account</span>
+    <b>{{ credits|dollars }}</b>
+    <span class="small">Credits and prepayments clients still have. Add or use them on the client's Invoices tab.</span></div>
+</div>
+{% endblock %}

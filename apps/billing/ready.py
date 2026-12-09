@@ -75,6 +75,9 @@ def collect(through=None, client_ids=None) -> list[dict]:
         g["hours"] = Decimal(g["minutes"]) / 60
         g["tickets"] = list(g["tickets"].values())
         g["preselect"] = not g["managed"] and g["total"] > 0
+        if g["managed"]:
+            from . import insights
+            g["usage"] = insights.hours_usage(g["client"])
     return sorted(out.values(), key=lambda g: (g["managed"], g["client"].name.lower()))
 
 

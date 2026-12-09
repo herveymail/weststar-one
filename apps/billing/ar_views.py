@@ -60,6 +60,13 @@ def ar_page(request):
     if not can(request.user, "billing", "view"):
         raise PermissionDenied
     rows, totals = aging()
+    from .models import CollectionNote
+    notes = {}
+    for n in CollectionNote.objects.filter(client_id__in=[r["client"].pk for r in rows]).select_related("user"):
+        notes.setdefault(n.client_id, []).append(n)
+    for r in rows:
+        r["notes"] = notes.get(r["client"].pk, [])[:4]
+        r["promise"] = next((n for n in r["notes"] if n.promise_date), None)
     return render(request, "billing/ar.html", {
         "rows": rows, "totals": totals, "buckets": BUCKETS, "today": timezone.localdate(),
         "reminders_on": reminders.enabled(), "plan": reminders.plan(),

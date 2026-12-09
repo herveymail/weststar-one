@@ -27,6 +27,8 @@ class Client(Record):
     hourly_rate = money()
     tax_rate = models.DecimalField("Tax rate %", max_digits=6, decimal_places=3, null=True, blank=True)
     net_terms = models.PositiveIntegerField("Net terms (days)", default=30)
+    billing_checked_on = models.DateField("Billing checked on", null=True, blank=True, editable=False)
+    billing_check_note = models.CharField(max_length=300, blank=True, editable=False)
     late_fee_exempt = models.BooleanField("No late fees", default=False, help_text="Never add late fees to this client's invoices.")
     sla_response_hours = models.PositiveIntegerField("SLA response (hours)", default=4)
     sla_resolution_hours = models.PositiveIntegerField("SLA resolution (hours)", default=24)
@@ -88,6 +90,7 @@ class Contact(Record):
     mobile = models.CharField(max_length=50, blank=True)
     role = models.CharField(max_length=30, choices=C("Decision maker", "Technical", "Billing", "End user", "Other"), default="Other")
     is_primary = models.BooleanField("Main contact", default=False, help_text="The one person contracts and quotes go to, and who signs. Ticking this unticks whoever had it before.")
+    billable_user = models.BooleanField("Counts as a billed user", default=True, help_text="Untick for people who aren't on the per-user bill (an outside accountant, a vendor contact). The billing check counts everyone ticked.")
     is_billing = models.BooleanField("Gets invoices", default=False, help_text="Invoices, statements, receipts and reminders go to everyone ticked. If nobody is ticked they go to the main contact.")
     notes = models.TextField(blank=True)
 

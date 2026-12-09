@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% load ws %}
+{% block title %}Increases &amp; renewals · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Increases &amp; renewals</h1></div>
+{% include "billing/_hub_nav.html" with here="inc" %}
+<section class="card" style="overflow:hidden;margin-bottom:14px"><div class="dash-card-head"><h2>Yearly price increases due</h2><span class="small muted">anniversary within 60 days</span></div>
+  <div class="table-wrap"><table class="grid"><thead><tr><th>Client</th><th>Contract</th><th>Anniversary</th><th class="num">Increase</th><th class="num">Now</th><th class="num">After</th><th></th></tr></thead><tbody>
+  {% for r in increases %}<tr><td><a href="/clients/{{ r.contract.client.pk }}/">{{ r.contract.client.name }}</a></td><td><a href="/billing/contract/{{ r.contract.pk }}/">{{ r.contract.number|default:r.contract.name }}</a></td>
+    <td>{{ r.on|date:"M j, Y" }} <span class="small muted">{% if r.days < 0 %}{{ r.days|stringformat:"d"|slice:"1:" }} days ago{% elif r.days == 0 %}today{% else %}in {{ r.days }} days{% endif %}</span></td>
+    <td class="num">{{ r.pct|floatformat:"-2" }}%</td><td class="num">{{ r.now|dollars }}</td><td class="num"><b>{{ r.new|dollars }}</b></td>
+    <td>{% if can_edit %}<form method="post">{% csrf_token %}<input type="hidden" name="contract" value="{{ r.contract.pk }}"><button class="btn small" data-confirm="Raise {{ r.contract.client.name }} from {{ r.now|dollars }} to {{ r.new|dollars }} a month? The contract's rates and its recurring invoice are both changed.">Apply</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="7" class="muted">No increases are due. Only contracts with a yearly increase % that are at least a year old show here.</td></tr>{% endfor %}</tbody></table></div>
+  <p class="small muted" style="margin:8px 18px 14px">Nothing changes until you click Apply. It raises the contract's rates and the linked recurring invoice by the percentage in the contract; tell the client first if your agreement calls for notice.</p>
+</section>
+<section class="card" style="overflow:hidden"><div class="dash-card-head"><h2>Contracts ending or renewing</h2><span class="small muted">next 90 days</span></div>
+  <div class="table-wrap"><table class="grid"><thead><tr><th>Client</th><th>Contract</th><th>Date</th><th>What happens</th><th>Notice to cancel by</th><th class="num">Monthly</th></tr></thead><tbody>
+  {% for r in renewals %}<tr><td><a href="/clients/{{ r.contract.client.pk }}/">{{ r.contract.client.name }}</a></td><td><a href="/billing/contract/{{ r.contract.pk }}/">{{ r.contract.number|default:r.contract.name }}</a> <span class="small muted">{{ r.contract.type }}</span></td>
+    <td>{{ r.end|date:"M j, Y" }} <span class="small muted">{% if r.days < 0 %}{{ r.days|stringformat:"d"|slice:"1:" }} days ago{% else %}in {{ r.days }} days{% endif %}</span></td>
+    <td>{% if r.auto %}<span class="pill good">Renews automatically</span>{% else %}<span class="pill bad">Ends — needs a new agreement</span>{% endif %}</td>
+    <td>{{ r.notice_by|date:"M j, Y" }}{% if r.notice_passed %} <span class="small muted">passed</span>{% endif %}</td><td class="num">{{ r.monthly|dollars }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">Nothing ends or renews in the next 90 days.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

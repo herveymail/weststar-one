@@ -55,6 +55,12 @@ def client_detail(request, pk):
                    recent_payments=client.payments.filter(archived_at__isnull=True).select_related("invoice")[:5])
         from apps.billing import ledger
         ctx["account"] = ledger.summary(client)
+        from apps.billing import insights
+        ctx["credits"] = list(client.credits.filter(voided_at__isnull=True)[:20])
+        ctx["credit_left"] = insights.credits_left(client)
+    if tab == "Overview" and can(request.user, "billing"):
+        from apps.billing import insights
+        ctx["hours_usage"] = insights.hours_usage(client)
     if tab == "Overview":
         from .account_views import account_contacts_summary
         ctx.update(account_contacts_summary(client))

@@ -11,7 +11,7 @@ from apps.legacy import views as lv
 from apps.portal import staff_views as psv
 from apps.billing import pay_views, sign_views
 from apps.helpdesk import tech_views as tech
-from apps.billing import ready_views, ar_views
+from apps.billing import ar_views, hub_views, ready_views
 from apps.core import backup_views
 
 from apps.accounts.agreements import agreements as agreements_view
@@ -107,6 +107,14 @@ urlpatterns = [
     path("quote/<str:token>/pdf/", sign_views.quote_pdf, name="quote_public_pdf"),
     path("sign/<str:token>/", sign_views.contract_page, name="contract_public"),
     path("sign/<str:token>/pdf/", sign_views.contract_pdf, name="contract_public_pdf"),
+    path("billing/", hub_views.home, name="billing_home"),
+    path("billing/check/", hub_views.check, name="billing_check"),
+    path("billing/run/", hub_views.run, name="billing_run"),
+    path("billing/increases/", hub_views.increases, name="billing_increases"),
+    path("billing/profit/", hub_views.profit, name="billing_profit"),
+    path("billing/credit/<int:client_id>/", hub_views.credit_add, name="credit_add"),
+    path("billing/invoice/<int:pk>/apply-credit/", hub_views.credit_apply, name="credit_apply"),
+    path("billing/ar/note/<int:client_id>/", hub_views.collection_note, name="collection_note"),
     path("billing/ready/", ready_views.ready_page, name="ready_to_bill"),
     path("billing/invoice/<int:pk>/delete/", ready_views.invoice_delete, name="invoice_delete"),
     path("billing/ar/", ar_views.ar_page, name="receivables"),

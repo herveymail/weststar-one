@@ -203,6 +203,12 @@ def split_pairs(value):
 
 
 @register.filter
+def split_triples(value):
+    """"key:Label:/url/,…" → [("key", "Label", "/url/"), …]"""
+    return [tuple(p.split(":", 2)) for p in str(value).split(",") if p.count(":") >= 2]
+
+
+@register.filter
 def can_flag(obj, perm):
     """{{ group|can_flag:"billing" }} → group.can_billing"""
     return bool(getattr(obj, f"can_{perm}", False)) if obj else False

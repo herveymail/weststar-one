@@ -110,6 +110,9 @@ def document(request, kind, pk):
                public_link=__import__("apps.billing.models", fromlist=["quote_link"]).quote_link(doc) if kind == "quote" else "")
     if kind == "quote":
         ctx["quote_contracts"] = list(doc.contracts.filter(archived_at__isnull=True))
+    else:
+        from . import insights
+        ctx["credit_left"] = insights.credits_left(doc.client)
     return render(request, "billing/document.html", ctx)
 
 
