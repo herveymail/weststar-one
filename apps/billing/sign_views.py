@@ -108,8 +108,10 @@ def quote_page(request, token):
                     dep = make_deposit_invoice(q) if decision == "accepted" else None
                 else:
                     dep = None
-            audit(None, f"quote_{decision}", "quotes", q.pk, f"{name} {decision} {q} from the email link", area="billing")
+            audit(request, f"quote_{decision}", "quotes", q.pk, f"{name} {decision} {q} from the email link, from IP {client_ip(request) or 'unknown'}", area="billing")
             extra = f"\nDeposit invoice {dep.number} created." if dep else ""
+            if decision == "accepted":
+                extra += "\nNext step: open the quote and click Make the contract to send the agreement for e-signature."
             _notify(f"Quote {q.number} {decision} by {name} ({q.client.name})", (comment or "") + extra, f"/billing/quote/{q.pk}/")
             return redirect(f"/quote/{token}/?done={decision}")
     q.refresh_from_db()

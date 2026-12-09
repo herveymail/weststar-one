@@ -108,6 +108,8 @@ def document(request, kind, pk):
                payments=doc.payments.filter(archived_at__isnull=True).order_by("-paid_on") if kind == "invoice" else [],
                approvals=list(doc.approvals.order_by("-created_at")) if kind == "quote" else [],
                public_link=__import__("apps.billing.models", fromlist=["quote_link"]).quote_link(doc) if kind == "quote" else "")
+    if kind == "quote":
+        ctx["quote_contracts"] = list(doc.contracts.filter(archived_at__isnull=True))
     return render(request, "billing/document.html", ctx)
 
 

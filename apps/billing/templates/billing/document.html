@@ -31,6 +31,12 @@
       {% empty %}<p class="muted small" style="margin:0 18px 16px">No payments yet.</p>{% endfor %}
     </section>
     {% else %}
+    {% if doc.status == "Accepted" or doc.status == "Invoiced" or quote_contracts %}
+    <section class="card pad stack"><h2>Contract</h2>
+      {% for k in quote_contracts %}<div><a href="/billing/contract/{{ k.pk }}/"><b>{{ k.number|default:k.name }}</b></a> <span class="pill {{ k.status|pill_tone }}">{{ k.status }}</span><div class="small muted">{{ k.name }}</div></div>
+      {% empty %}<p class="small" style="margin:0">The client accepted this quote. Next step: make the agreement and send it for e-signature.</p>{% endfor %}
+      {% if can_edit %}<a class="btn {% if not quote_contracts %}primary{% endif %}" href="/billing/contract/build/?quote={{ doc.pk }}">{% if quote_contracts %}Make another contract{% else %}Make the contract{% endif %}</a>{% endif %}
+    </section>{% endif %}
     <section class="card pad stack"><h2>Client decision</h2>
       {% for a in approvals %}<div class="small"><b>{{ a.get_decision_display }}</b> by {{ a.signed_name }} · {{ a.created_at|date:"M j, Y g:i A" }}{% if a.comment %}<br><span class="muted">{{ a.comment }}</span>{% endif %}</div>
       {% empty %}<p class="muted small" style="margin:0">{% if doc.status == "Draft" %}Not sent yet.{% else %}Waiting for the client. They accept or decline it from the link in the quote email — no sign-in needed.{% endif %}</p>{% endfor %}

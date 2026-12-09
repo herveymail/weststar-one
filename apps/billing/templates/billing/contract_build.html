@@ -6,6 +6,8 @@
 <p class="muted" style="margin:0">Fill this in and the agreement is written for you. You read it through on the next screen before anything is sent.</p>
 {% if form.errors %}<div class="banner" role="alert"><b>Not built yet.</b> Fix what is marked below.{% if form.non_field_errors %} {{ form.non_field_errors|join:" " }}{% endif %}</div>{% endif %}
 <form method="post" class="stack cb" id="cb-form">{% csrf_token %}
+  {% if quote %}<input type="hidden" name="quote" value="{{ quote.pk }}">
+  <div class="banner info" style="margin:0">Making the agreement for accepted quote <a href="/billing/quote/{{ quote.pk }}/"><b>{{ quote.number }}</b></a> ({{ quote.total|dollars }}). The quote's lines are filled in under <b>Other monthly charges</b> and its scope under the notes — remove anything that was a one-time item (hardware, setup) or put it in the onboarding fee, then check the rest.</div>{% endif %}
   <section class="card pad stack">
     <h2>What and who</h2>
     <div class="form-grid">

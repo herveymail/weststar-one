@@ -89,6 +89,13 @@ def _defaults(request, client=None) -> dict:
             "include_msa": msa is None, "msa": msa.pk if msa else None}
 
 
+def _from_quote(q) -> dict:
+    """Start the agreement from what the client accepted: its lines become the charges, its scope the notes. Staff check it before building."""
+    lines = [f"{' '.join(ln.description.split())[:180]}{f' (x{float(ln.qty):g})' if ln.qty != 1 else ''}: {ln.line_total:.2f}" for ln in q.lines.all() if ln.line_total]
+    notes = f"As quoted in {q.number or 'our quote'}, accepted by the client." + (f"\n{q.scope.strip()}" if (q.scope or "").strip() else "")
+    return {"extra_charges": "\n".join(lines), "service_notes": notes[:4000]}
+
+
 @login_required
 def build(request, pk=None):
     if not can(request.user, "billing", "edit"):
@@ -98,6 +105,11 @@ def build(request, pk=None):
         messages.error(request, "This agreement is signed or closed, so its details can't be changed. Make a new agreement instead.")
         return redirect(f"/billing/contract/{c.pk}/")
     client = Client.objects.filter(pk=request.GET.get("client_id") or 0).first()
+    quote = None
+    if not c and (request.GET.get("quote") or request.POST.get("quote") or "").isdigit():  # making the agreement for an accepted quote
+        from .models import Quote
+        quote = Quote.objects.select_related("client").filter(pk=int(request.GET.get("quote") or request.POST.get("quote")), archived_at__isnull=True).first()
+        client = quote.client if quote else client
     if request.method == "POST":
         form = BuildForm(request.POST, instance=c, user=request.user)
         if form.is_valid():
@@ -111,6 +123,8 @@ def build(request, pk=None):
             if not obj.pk:
                 from apps.core.numbering import next_number
                 obj.number, obj.status, obj.created_by = next_number("contract"), "Draft", request.user
+                if quote and obj.client_id == quote.client_id:
+                    obj.quote = quote
             builder.build(obj)
             audit(request, "update" if c else "create", "contracts", obj.pk, f"{'Rebuilt' if c else 'Built'} agreement {obj.name}", area="billing")
             messages.success(request, "Agreement built. Read it through, then send it for e-signature.")
@@ -119,8 +133,10 @@ def build(request, pk=None):
         init = {"kind": c.type if c.type in KIND_NAMES else "Managed", "services": c.services} if c else _defaults(request, client)
         if not c and request.GET.get("kind") in KIND_NAMES:
             init["kind"] = request.GET["kind"]
+        if quote:
+            init.update(_from_quote(quote))
         form = BuildForm(instance=c, initial=init, user=request.user)
-    return render(request, "billing/contract_build.html", {"form": form, "c": c,                                                            "services": [(k, n, d.replace("{unlimited}", "Unlimited r")) for k, n, d in T.all_services()], "exclusions": T.EXCLUSIONS},
+    return render(request, "billing/contract_build.html", {"form": form, "c": c, "quote": quote,                                                            "services": [(k, n, d.replace("{unlimited}", "Unlimited r")) for k, n, d in T.all_services()], "exclusions": T.EXCLUSIONS},
                   status=422 if request.method == "POST" else 200)
 
 

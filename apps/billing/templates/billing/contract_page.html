@@ -35,6 +35,7 @@
       <dl class="kv-list">
         <dt>Client</dt><dd><a href="/clients/{{ client.pk }}/?tab=Contracts">{{ client.name }}</a></dd>
         <dt>Kind</dt><dd>{{ kind_name }}</dd>
+        {% if c.quote %}<dt>From quote</dt><dd><a href="/billing/quote/{{ c.quote.pk }}/">{{ c.quote.number }}</a></dd>{% endif %}
         {% if c.type != "MSA" and c.type != "BAA" %}<dt>Term</dt><dd>{{ c.start_date|date:"M j, Y"|default:"On signing" }} – {{ c.end_date|date:"M j, Y"|default:"ongoing" }}{% if c.auto_renew %} · auto-renews{% endif %}</dd>{% endif %}
         {% if c.monthly_rate %}<dt>Monthly</dt><dd><b>{{ c.monthly_rate|dollars }}</b></dd>{% endif %}
         {% if c.setup_fee %}<dt>Onboarding</dt><dd>{{ c.setup_fee|dollars }}</dd>{% endif %}

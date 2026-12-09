@@ -343,3 +343,38 @@ def test_client_links_open_with_a_white_logo(client, tmp_path, settings):
         assert client.get("/" + url + "pdf/").status_code == 200
         q = Quote.objects.create(client=cl, number=f"Q-{cl.pk}", status="Sent", quote_date=date.today(), total=Decimal("5"))
         assert client.get("/" + quote_link(q).split("//", 1)[1].split("/", 1)[1]).status_code == 200
+
+
+@pytest.mark.django_db
+def test_make_the_contract_from_an_accepted_quote(client):
+    from datetime import date
+    from decimal import Decimal
+
+    from apps.billing.models import Contract, Quote, QuoteLine
+    from apps.core.models import Setting
+    from apps.crm.models import Client
+
+    from .helpers import make_user, signed_in
+    Setting.put("security.require_mfa", "nobody")
+    signed_in(client, make_user("q2c@example.com", role="admin"))
+    cl = Client.objects.create(name="Quote Co")
+    q = Quote.objects.create(client=cl, number="Q-501", status="Accepted", quote_date=date.today(), scope="Managed IT for the main office.", total=Decimal("1240"))
+    QuoteLine.objects.create(quote=q, description="Managed IT per user", qty=Decimal("10"), rate=Decimal("100"))
+    QuoteLine.objects.create(quote=q, description="VoIP phones", qty=Decimal("1"), rate=Decimal("240"))
+    page = client.get(f"/billing/quote/{q.pk}/").content.decode()
+    assert "Make the contract" in page and f"/billing/contract/build/?quote={q.pk}" in page
+    form = client.get(f"/billing/contract/build/?quote={q.pk}").content.decode()
+    assert "Q-501" in form and "Managed IT per user (x10): 1000.00" in form and "VoIP phones: 240.00" in form and "Managed IT for the main office." in form
+    r = client.post(f"/billing/contract/build/?quote={q.pk}", {"quote": q.pk, "kind": "Managed", "client": cl.pk, "term_months": 12, "renewal_months": 12, "notice_days": 30,
+                                                                "increase_pct": 0, "services": ["help_desk"], "extra_charges": "Managed IT per user (x10): 1000.00\nVoIP phones: 240.00",
+                                                                "service_notes": "As quoted in Q-501.", "our_signer": "Casey Hervey", "include_msa": "on"})
+    assert r.status_code == 302, r.content.decode()[:3000]
+    c = Contract.objects.get(quote=q)
+    assert c.client == cl and c.monthly_rate == Decimal("1240.00") and c.status == "Draft"
+    assert "Q-501" in client.get(f"/billing/contract/{c.pk}/").content.decode()
+    page = client.get(f"/billing/quote/{q.pk}/").content.decode()
+    assert c.number in page and "Make another contract" in page
+    q.status = "Sent"
+    q.save()
+    other = Quote.objects.create(client=cl, number="Q-502", status="Sent", quote_date=date.today())
+    assert "Make the contract" not in client.get(f"/billing/quote/{other.pk}/").content.decode()  # only once it's accepted

@@ -313,6 +313,8 @@ class Contract(Record):
     our_title = models.CharField(max_length=200, blank=True)
     our_signed_at = models.DateTimeField(null=True, blank=True, editable=False)
     recurring = models.ForeignKey("RecurringInvoice", null=True, blank=True, on_delete=models.SET_NULL, related_name="contracts", editable=False)
+    quote = models.ForeignKey("Quote", null=True, blank=True, on_delete=models.SET_NULL, related_name="contracts", editable=False,
+                              help_text="The accepted quote this agreement was made from.")
     drive_file_id = models.CharField(max_length=120, blank=True, editable=False)
     drive_link = models.CharField(max_length=300, blank=True, editable=False)
     drive_saved_at = models.DateTimeField(null=True, blank=True, editable=False)
