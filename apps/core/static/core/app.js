@@ -434,10 +434,12 @@ document.addEventListener('submit', (e) => {
     if (extra) extra.value.split('\n').forEach(ln => { const m = ln.trim().match(/[:=|–—-]+\s*\$?\s*([\d,]+(?:\.\d{1,2})?)\s*(?:\/\s*mo(?:nth)?\.?|per month|a month|monthly)?\s*$/i); if (m) total += parseFloat(m[1].replace(/,/g, '')) || 0; });
     const out = document.getElementById('cb-total'); if (out) out.textContent = money(total);
   }
-  // The hourly contract's "other rate details" box writes into the same field the managed contract uses for extra services.
-  const mirror = form.querySelector('[data-mirror]');
-  if (mirror) { const target = document.getElementById(mirror.dataset.mirror); mirror.value = kind.value === 'Break/fix' ? target.value : '';
-    mirror.addEventListener('input', () => { target.value = mirror.value; }); }
+  // Some kinds of agreement reuse a field under their own label (e.g. the one-time job's "The work" box fills the notes field).
+  // Each such box shows the field's value when its kind is picked, and writes back into the field as you type.
+  const mirrors = [...form.querySelectorAll('[data-mirror]')];
+  const fillMirrors = () => mirrors.forEach(m => { const t = document.getElementById(m.dataset.mirror); if (t && m.dataset.kinds.split(' ').includes(kind.value)) m.value = t.value; });
+  mirrors.forEach(m => m.addEventListener('input', () => { const t = document.getElementById(m.dataset.mirror); if (t) t.value = m.value; }));
+  fillMirrors(); kind.addEventListener('change', fillMirrors);
   form.addEventListener('input', sync); form.addEventListener('change', sync); sync();
 })();
 

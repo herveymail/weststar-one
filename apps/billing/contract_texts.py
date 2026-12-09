@@ -207,8 +207,8 @@ EXCLUSIONS = [
 ]
 
 # The hourly (break/fix) schedule: no monthly fee, work is done on request and billed by the hour.
-HOURLY_SCHEDULE = """## Hourly Services Schedule
-This Schedule is between {company} and {client} and describes IT services we provide on request, billed by the hour. {msa_line}
+HOURLY_SCHEDULE = """## Break/Fix Services Schedule
+This Schedule is between {company} and {client} and describes break/fix IT services: work we do when you ask for it, billed by the hour. {msa_line}
 
 ## 1. How it works
 - There is no monthly fee and no minimum commitment. You ask for help when you need it, and we bill for the time and materials used.
@@ -302,3 +302,147 @@ def all_services() -> list[tuple[str, str, str]]:
             out.append((key, name, desc or f"{name}, as agreed with you."))
             seen.add(key)
     return out
+
+
+# One job, done once: a fixed price or hourly, with no ongoing service.
+ONE_TIME = """## One-Time Support Agreement
+This Agreement is between {company} and {client} for the one-time work described below.{msa_line}
+
+## 1. The work
+{work}
+
+## 2. Price
+{pricing}
+
+## 3. What is and is not included
+- Only the work in Section 1 is included. Anything else you ask for is quoted first or billed at our hourly rate.
+- This is not a managed services agreement. We do not monitor, patch, back up or secure your systems under it, and we take on no ongoing responsibility for them.
+- Hardware, software and licenses are not included unless they are listed in Section 1 or 2.
+
+## 4. What we need from you
+- Access to the people, systems and locations needed to do the work, at the times we agree.
+- A current backup of your data before we start. We are not responsible for data lost on systems we were not engaged to back up.
+- Systems that are licensed and supported by their makers.
+
+## 5. Finishing the work
+- When the work is done we ask your contact to confirm it is complete. That confirmation is our record that the work was accepted.
+- If the same problem comes back within {warranty_days} days because of our workmanship, we fix it at no charge. This does not cover new problems, changes made by others, or failed hardware or software.
+
+## 6. Payment
+- Invoices are due {net_terms_text}.
+- {late_policy}
+
+## 7. Limits
+- Our total liability for this work is limited to the amount you paid us for it.
+- Neither party is liable for lost profits, lost data or other indirect losses.{limits_msa}
+
+## 8. Ending
+- This Agreement starts on {start_text} and ends when the work is finished and paid for.
+- Either party may cancel before the work starts. After it starts, you pay for the time and materials used up to the day you cancel.
+- This Agreement is governed by the laws of the State of {state}. Any dispute will be heard in {county} County, {state}.
+"""
+
+# Mutual non-disclosure agreement with a client or a prospect.
+NDA = """## Mutual Non-Disclosure Agreement
+This Agreement is between {company} and {client}, effective {effective_date}. Each party may share confidential information with the other for this purpose: {purpose} (the "Purpose").
+
+## 1. What is confidential
+- "Confidential Information" is any non-public information one party (the "Discloser") shares with the other (the "Recipient") in any form, that is marked confidential or that a reasonable person would understand to be confidential.
+- It includes business plans, prices, client and vendor lists, financial information, network designs, system configurations, security details, passwords and access credentials, and the personal information of staff, clients and patients.
+
+## 2. What is not confidential
+- Information that is or becomes public through no fault of the Recipient.
+- Information the Recipient already knew, or receives lawfully from someone else, without a duty to keep it secret.
+- Information the Recipient develops on its own without using the Discloser's information.
+
+## 3. How it must be handled
+- The Recipient will use Confidential Information only for the Purpose.
+- The Recipient will share it only with its own employees and contractors who need it for the Purpose and who are bound to keep it secret, and is responsible for what they do with it.
+- The Recipient will protect it with at least the care it uses for its own confidential information, and never less than reasonable care.
+- The Recipient will tell the Discloser promptly if it learns the information was lost, exposed or misused.
+
+## 4. If the law requires disclosure
+- If a court or government agency orders the Recipient to disclose Confidential Information, the Recipient will tell the Discloser first where the law allows, and will disclose only what is required.
+
+## 5. Returning it
+- When the Discloser asks, or when the Purpose ends, the Recipient will return or destroy the Confidential Information and confirm in writing that it has done so. Copies kept in routine backups or required by law may be kept, and stay protected by this Agreement.
+
+## 6. No other rights
+- Each party keeps ownership of its own information. This Agreement gives no license and does not require either party to buy, sell or continue any business with the other.
+
+## 7. How long this lasts
+- The duties in this Agreement last {nda_years} from the effective date.
+- For trade secrets, passwords and access credentials, and personal or patient information, the duties last for as long as the information stays confidential.
+
+## 8. If it is broken
+- Money alone may not make up for a breach. The Discloser may ask a court for an order to stop a breach or threatened breach, on top of any other remedy.
+
+## 9. General
+- This Agreement is governed by the laws of the State of {state}. Any dispute will be heard in {county} County, {state}.
+- This is the whole agreement on this subject. Changes must be in writing and signed by both parties.
+- If part of this Agreement cannot be enforced, the rest stays in effect.
+- Electronic signatures count as originals.
+"""
+
+# Agreement with an outside technician or subcontractor: confidentiality and no taking our clients.
+CONTRACTOR = """## Independent Contractor Agreement
+This Agreement is between {company} (the "Company") and {client} (the "Contractor"), effective {effective_date}.{entities_line}
+
+## 1. The work
+- The Contractor provides IT services for the Company and for the Company's clients, as the Company assigns from time to time.
+{work}
+- The Contractor does the work to a professional standard and follows the Company's security rules and each client's site rules.
+
+## 2. Pay
+{pricing}
+- The Contractor pays its own taxes, insurance, tools, vehicle and business costs. The Company does not withhold taxes or provide benefits.
+
+## 3. Independent contractor
+- The Contractor is an independent contractor, not an employee, partner or agent of the Company, and decides how and when the assigned work is done.
+- The Contractor may not sign for the Company, make promises on its behalf, or bill the Company's clients directly.
+
+## 4. Who a Company Client is
+- A "Company Client" is any person or business that the Company provided services to, or gave a written quote to, in the 12 months before this Agreement ends, and that the Contractor did work for, dealt with, or learned Confidential Information about because of this Agreement.
+- A business the Contractor already served before working with the Company, and that the Contractor lists in writing to the Company within 10 days of signing, is not a Company Client.
+
+## 5. Confidential information
+- "Confidential Information" is everything non-public the Contractor learns through this work about the Company or its clients: client lists and contacts, prices, contracts, network designs, system configurations, security details, passwords and access credentials, and the personal information of staff, clients and patients.
+- The Contractor will use Confidential Information only to do the assigned work, will not share it with anyone outside the Company, and will protect it with reasonable care.
+- These duties last during this Agreement and for {protect_text} after it ends, and for as long as the information stays confidential in the case of trade secrets, passwords and access credentials, and personal or patient information.
+
+## 6. No taking Company Clients
+During this Agreement and for {protect_text} after it ends, however it ends, the Contractor will not, directly or through any other person or business:
+- ask or encourage a Company Client to buy IT services from anyone other than the Company;
+- provide IT services to a Company Client, as an owner, employee, contractor or otherwise, except through the Company;
+- accept work from a Company Client who approaches the Contractor directly. The Contractor will refer that client back to the Company;
+- ask or encourage a Company Client to end, reduce or not renew its business with the Company.
+
+## 7. No hiring away the Company's people
+- During this Agreement and for 12 months after it ends, the Contractor will not ask or encourage any employee or contractor of the Company to leave the Company.
+
+## 8. Why these limits are fair
+- The Contractor agrees that the Company introduces the Contractor to its clients and gives access to its Confidential Information only because of the promises in Sections 5 to 7, and that the limits protect the Company's client relationships and are no wider than needed.
+- The limits apply only to Company Clients. The Contractor stays free to work in IT for anyone else, anywhere.
+- If a court finds {protect_text} too long to enforce, the period is {step_text}. A court may also narrow any limit to the extent needed to enforce it.
+- Any time the Contractor spends in breach of Section 6 or 7 does not count toward the period.
+
+## 9. Company and client property
+- Work product, documentation, scripts and configurations made for the Company or its clients belong to the Company or the client.
+- When the work or this Agreement ends, or whenever the Company asks, the Contractor will return all equipment, keys, documents and data, stop using all access and credentials, and keep no copies.
+
+## 10. If it is broken
+- Money alone may not make up for a breach of Sections 5 to 7. The Company may ask a court for an order to stop a breach or threatened breach, on top of any other remedy.
+- The Contractor will pay the Company the fees the Contractor or the Contractor's business received from a Company Client in breach of Section 6.
+- The party that wins a lawsuit to enforce this Agreement is entitled to its reasonable attorney's fees and costs.
+
+## 11. Term and ending
+- This Agreement starts on {start_text} and continues until either party ends it with {notice_days} days' written notice. The Company may end it at once for a breach.
+- Sections 4 to 10 stay in effect after this Agreement ends.
+
+## 12. General
+- This Agreement is governed by the laws of the State of {state}. Any dispute will be heard in {county} County, {state}.
+- This is the whole agreement on this subject and replaces earlier ones. Changes must be in writing and signed by both parties.
+- If part of this Agreement cannot be enforced, the rest stays in effect.
+- The Company may assign this Agreement to a buyer of its business. The Contractor may not assign it.
+- Electronic signatures count as originals.
+"""

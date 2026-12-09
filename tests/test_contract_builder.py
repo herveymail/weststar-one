@@ -120,10 +120,10 @@ def test_hourly_contract_and_baa(acct, acme):
     acct.post("/billing/contract/build/", {"kind": "Break/fix", "client": acme.pk, "notice_days": "30", "include_msa": "on", "overage_rate": "150",
                                            "after_hours_rate": "225", "trip_fee": "75", "included_hours": "1", "service_notes": "Remote work is billed in 15-minute steps"})
     h = Contract.objects.get(type="Break/fix")
-    for want in ("Hourly Services Schedule", "Standard rate: $150 per hour", "After-hours rate: $225", "Onsite trip charge: $75", "Minimum charge: 1 hour per onsite visit",
+    for want in ("Break/Fix Services Schedule", "Standard rate: $150 per hour", "After-hours rate: $225", "Onsite trip charge: $75", "Minimum charge: 1 hour per onsite visit",
                  "15-minute steps", "no monthly fee", "confirm it is complete", "30 days' written notice"):
         assert want in h.scope, want
-    assert h.name == "Hourly Services Agreement — Acme Dental" and h.monthly_rate is None and "Master Services Agreement" in h.terms and "{" not in h.scope
+    assert h.name == "Break/Fix Services Agreement — Acme Dental" and h.monthly_rate is None and "Master Services Agreement" in h.terms and "{" not in h.scope
     acct.post("/billing/contract/build/", {"kind": "BAA", "client": acme.pk, "notice_days": "30", "include_msa": "on"})
     b = Contract.objects.get(type="BAA")
     for want in ("Business Associate Agreement", 'Acme Dental ("Covered Entity")', 'Weststar MSP ("Business Associate")', "45 CFR 164.410", "no later than 10 days",
@@ -378,3 +378,57 @@ def test_make_the_contract_from_an_accepted_quote(client):
     q.save()
     other = Quote.objects.create(client=cl, number="Q-502", status="Sent", quote_date=date.today())
     assert "Make the contract" not in client.get(f"/billing/quote/{other.pk}/").content.decode()  # only once it's accepted
+
+
+# ── One-time support, NDA and the contractor agreement ──
+def _post(staff, **over):
+    data = {"client": over.pop("client").pk, "notice_days": 30, "our_signer": "Casey", "our_title": "Owner"}
+    data.update(over)
+    return staff.post("/billing/contract/build/", data)
+
+
+@pytest.mark.django_db
+def test_one_time_nda_and_contractor_agreements(client):
+    from apps.billing.models import Contract
+    from apps.core.models import Setting
+    from apps.crm.models import Client
+
+    from .helpers import make_user, signed_in
+    Setting.put("security.require_mfa", "nobody")
+    signed_in(client, make_user("kinds@example.com", role="admin"))
+    acme = Client.objects.create(name="Acme Dental", state="AZ")
+    tech = Client.objects.create(name="Pat Tech LLC", type="Contractor", state="TX")
+
+    # one-time: needs the work and a price
+    r = _post(client, client=acme, kind="One-time")
+    assert r.status_code == 422 and "Describe the work" in r.content.decode() and "fixed price or an hourly rate" in r.content.decode()
+    r = _post(client, client=acme, kind="One-time", service_notes="Replace the failed switch\nMove 6 workstations", flat_fee="1500", overage_rate="150")
+    assert r.status_code == 302
+    c = Contract.objects.get(type="One-time")
+    assert c.name == "One-Time Support Agreement — Acme Dental" and c.monthly_rate is None and not c.terms
+    for bit in ("## One-Time Support Agreement", "- Replace the failed switch", "Fixed price: $1,500", "Work beyond Section 1: $150 per hour", "not a managed services agreement", "State of Arizona"):
+        assert bit in c.scope, bit
+    page = client.get(f"/billing/contract/{c.pk}/").content.decode()
+    assert "Fixed price" in page and "Ongoing service" in page
+
+    # NDA: mutual, three years unless told otherwise
+    assert _post(client, client=acme, kind="NDA").status_code == 302
+    n = Contract.objects.get(type="NDA")
+    assert n.term_months == 36 and "## Mutual Non-Disclosure Agreement" in n.terms and "last 3 years (36 months) from the effective date" in n.terms
+    assert "discussing and carrying out IT services" in n.terms and "{" not in n.terms
+
+    # contractor: no taking our clients, 36 months at most, stepping down if a court trims it
+    r = _post(client, client=tech, kind="Contractor", term_months=48)
+    assert r.status_code == 422 and "36 months (3 years)" in r.content.decode()
+    assert _post(client, client=tech, kind="Contractor", term_months=36, overage_rate="45", notice_days=14).status_code == 302
+    k = Contract.objects.get(type="Contractor")
+    for bit in ("## Independent Contractor Agreement", 'Pat Tech LLC (the "Contractor")', "## 6. No taking Company Clients", "for 3 years (36 months) after it ends",
+                "the period is 2 years (24 months) or, if that is still too long, 1 year (12 months)", "$45 per hour", "14 days' written notice", "State of Texas"):
+        assert bit in k.terms, bit
+    assert "{" not in k.terms
+    page = client.get(f"/billing/contract/{k.pk}/").content.decode()
+    assert "No taking our clients" in page and "3 years after it ends" in page and ">Contractor<" in page
+    assert client.get(f"/billing/contract/{k.pk}/pdf/").status_code == 200
+    # a contractor is not a client we bill
+    from apps.billing.insights import billing_check
+    assert "Pat Tech LLC" not in [row["client"].name for row in billing_check()["rows"]]

@@ -221,6 +221,70 @@ def schedule_text(c) -> str:
     return re.sub(r"\n{3,}", "\n\n", _fill(T.MSP_SCHEDULE, v)).strip()
 
 
+def _notes(c) -> list[str]:
+    return [f"- {ln.strip().lstrip('-•').strip()}" for ln in (c.service_notes or "").splitlines() if ln.strip()]
+
+
+def _span(months: int) -> str:
+    """36 → "3 years (36 months)", 18 → "18 months"."""
+    if months % 12 == 0:
+        y = months // 12
+        return f"{y} year{'s' if y != 1 else ''} ({months} months)"
+    return f"{months} month{'s' if months != 1 else ''}"
+
+
+def _start(c) -> str:
+    return f"{c.start_date:%B %-d, %Y}" if c.start_date else "the date it is signed"
+
+
+def one_time_text(c) -> str:
+    v = base_values(c)
+    pr = []
+    if c.flat_fee:
+        pr.append(f"- Fixed price: {_money(c.flat_fee)} for the work in Section 1.")
+    if c.overage_rate:
+        pr.append(f"- {'Work beyond Section 1' if c.flat_fee else 'Hourly rate'}: {_money(c.overage_rate)} per hour during our support hours.")
+        if c.included_hours and not c.flat_fee:
+            pr.append(f"- We estimate about {c.included_hours.normalize():f} hour{'s' if c.included_hours != 1 else ''}. This is an estimate, not a cap; we will ask you before going past it.")
+    if c.after_hours_rate:
+        pr.append(f"- After-hours rate: {_money(c.after_hours_rate)} per hour outside support hours.")
+    if c.trip_fee:
+        pr.append(f"- Onsite trip charge: {_money(c.trip_fee)} per visit.")
+    pr += [f"- {label}: {_money(amt)}." for label, amt in extra_charges(c)]
+    if c.include_msa:
+        msa, lim = " The Master Services Agreement that follows is part of it; one signature covers both.", "\n- Where the Master Services Agreement that follows says more on a subject, it applies as well."
+    elif c.msa_id:
+        msa, lim = " It is made under the Master Services Agreement between the parties.", "\n- The Master Services Agreement between the parties applies as well."
+    else:
+        msa, lim = "", ""
+    v.update({"work": "\n".join(_notes(c)) or "- (describe the work)", "pricing": "\n".join(pr), "msa_line": msa, "limits_msa": lim, "start_text": _start(c),
+              "warranty_days": Setting.get("legal.onetime_warranty_days", "") or "30"})
+    return re.sub(r"\n{3,}", "\n\n", _fill(T.ONE_TIME, v)).strip()
+
+
+def nda_text(c) -> str:
+    v = base_values(c)
+    purpose = " ".join((c.service_notes or "").split()).rstrip(".") or "discussing and carrying out IT services between the parties"
+    v.update({"purpose": purpose, "nda_years": _span(c.term_months or 36)})
+    return _fill(T.NDA, v).strip()
+
+
+def contractor_text(c) -> str:
+    v = base_values(c)
+    months = min(c.term_months or 36, 36)
+    steps = [m for m in (24, 12, 6) if m < months][:2]
+    pr = [f"- The Company pays the Contractor {_money(c.overage_rate)} per hour for approved time worked."] if c.overage_rate else \
+         ["- The Company pays the Contractor the rate agreed in writing for each assignment."]
+    if c.after_hours_rate:
+        pr.append(f"- After-hours work the Company asks for: {_money(c.after_hours_rate)} per hour.")
+    if c.trip_fee:
+        pr.append(f"- Onsite trip payment: {_money(c.trip_fee)} per visit.")
+    pr.append("- The Contractor sends the Company an invoice or time record for each pay period, and the Company pays approved time within 15 days.")
+    v.update({"work": "\n".join(_notes(c)), "pricing": "\n".join(pr), "protect_text": _span(months), "start_text": _start(c),
+              "step_text": " or, if that is still too long, ".join(_span(m) for m in steps) if steps else "the longest period the court will enforce"})
+    return re.sub(r"\n{3,}", "\n\n", _fill(T.CONTRACTOR, v)).strip()
+
+
 def build(c, save=True):
     """Write the agreement's wording (and the monthly total) from the builder fields."""
     from datetime import date
@@ -229,6 +293,14 @@ def build(c, save=True):
         c.monthly_rate = None
     elif c.type == "BAA":
         c.scope, c.terms = "", baa_text(c)
+        c.monthly_rate = None
+    elif c.type == "NDA":
+        c.scope, c.terms, c.monthly_rate = "", nda_text(c), None
+    elif c.type == "Contractor":
+        c.scope, c.terms, c.monthly_rate = "", contractor_text(c), None
+    elif c.type == "One-time":
+        c.scope = one_time_text(c)
+        c.terms = msa_text(c) if c.include_msa else ""
         c.monthly_rate = None
     elif c.type == "Break/fix":
         c.scope = hourly_text(c)

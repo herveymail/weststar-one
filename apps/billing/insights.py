@@ -60,7 +60,7 @@ def hours_usage(client, contract=None, month=None) -> dict | None:
 def billing_check() -> dict:
     """One row per active client: contract vs what they have vs what goes out. Each problem is plain words plus a monthly dollar figure where there is one."""
     from apps.tools.models import BackupJob
-    clients = list(Client.objects.filter(status="Active", archived_at__isnull=True).order_by("name"))
+    clients = list(Client.objects.filter(status="Active", archived_at__isnull=True).exclude(type="Contractor").order_by("name"))  # a contractor we have an agreement with is not billed
     contracts, schedules = {}, {}
     for c in Contract.objects.filter(status="Active", archived_at__isnull=True, type__in=["Managed", "Break/fix"]).order_by("start_date", "id"):
         contracts.setdefault(c.client_id, []).append(c)

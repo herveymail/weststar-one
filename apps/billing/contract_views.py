@@ -24,13 +24,16 @@ from . import contract_texts as T
 from .models import Contract, contract_link
 
 
-KIND_NAMES = {"MSA": "Master Services Agreement", "Managed": "Managed Services Agreement", "Break/fix": "Hourly Services Agreement",
-              "BAA": "Business Associate Agreement"}
+KIND_NAMES = {"MSA": "Master Services Agreement", "Managed": "Managed Services Agreement", "Break/fix": "Break/Fix Services Agreement",
+              "One-time": "One-Time Support Agreement", "BAA": "Business Associate Agreement", "NDA": "Mutual Non-Disclosure Agreement",
+              "Contractor": "Independent Contractor Agreement"}
 
 
 class BuildForm(forms.ModelForm):
-    kind = forms.ChoiceField(choices=[("Managed", "Managed services (MSP) contract"), ("Break/fix", "Hourly services (break/fix) contract"),
-                                      ("MSA", "Master Services Agreement (MSA) only"), ("BAA", "Business Associate Agreement (BAA, for HIPAA clients)")])
+    kind = forms.ChoiceField(choices=[("Managed", "Managed services (MSP) contract"), ("Break/fix", "Break/fix contract (hourly, on request)"),
+                                      ("One-time", "One-time support (a single job)"), ("MSA", "Master Services Agreement (MSA) only"),
+                                      ("BAA", "Business Associate Agreement (BAA, for HIPAA clients)"), ("NDA", "Non-disclosure agreement (NDA)"),
+                                      ("Contractor", "Contractor agreement (protects our clients)")])
     services = forms.MultipleChoiceField(choices=[], required=False, widget=forms.CheckboxSelectMultiple)
 
     class Meta:
@@ -71,9 +74,24 @@ class BuildForm(forms.ModelForm):
                 self.add_error("flat_fee", "Add a price: a count and a rate (users, computers or servers), or a base monthly fee.")
         if d.get("kind") == "Break/fix" and not d.get("overage_rate"):
             self.add_error("overage_rate", "Add the hourly rate.")
+        kind = d.get("kind")
+        if kind == "One-time":
+            if not (d.get("service_notes") or "").strip():
+                self.add_error("service_notes", "Describe the work, one item per line.")
+            if not (d.get("flat_fee") or d.get("overage_rate")):
+                self.add_error("flat_fee", "Add a fixed price or an hourly rate.")
+            bad = builder.bad_charge_lines(d.get("extra_charges"))
+            if bad:
+                self.add_error("extra_charges", f"Couldn't read the amount on: “{bad[0][:60]}”. Write what it is, a colon, then the amount — e.g. Network switch: 240")
+        if kind in ("NDA", "Contractor"):
+            m = d.get("term_months")
+            if kind == "Contractor" and m and m > 36:
+                self.add_error("term_months", "The longest this can be is 36 months (3 years).")
+            d["term_months"] = m or 36
+            d["auto_renew"] = False
         if d.get("msa") and d.get("include_msa"):
             d["include_msa"] = False   # already under a signed MSA: don't attach the terms a second time
-        if d.get("kind") in ("MSA", "BAA"):
+        if d.get("kind") in ("MSA", "BAA", "NDA", "Contractor"):
             d["include_msa"], d["msa"] = False, None
         return d
 
@@ -83,10 +101,14 @@ def _defaults(request, client=None) -> dict:
         v = (Setting.get(key, "") or "").strip()
         return v or None
     msa = Contract.objects.filter(client=client, type="MSA", status="Active", archived_at__isnull=True).first() if client else None
+    kind = request.GET.get("kind")
+    if kind in ("NDA", "Contractor"):
+        return {"kind": kind, "client": client.pk if client else None, "term_months": 36, "notice_days": 14 if kind == "Contractor" else 30,
+                "our_signer": request.user.name, "our_title": getattr(request.user, "title", "") or "", "include_msa": False}
     return {"kind": "Managed", "client": client.pk if client else None, "term_months": int(Setting.get("billing.contract_months", "") or 12), "auto_renew": Setting.get("billing.contract_auto_renew", "true") != "false",
             "notice_days": 30, "services": T.SERVICE_DEFAULTS, "overage_rate": (client.hourly_rate if client and client.hourly_rate else dec("billing.hourly_rate")),
             "after_hours_rate": dec("billing.afterhours_rate"), "our_signer": request.user.name, "our_title": getattr(request.user, "title", "") or "",
-            "include_msa": msa is None, "msa": msa.pk if msa else None}
+            "include_msa": msa is None and kind != "One-time", "msa": msa.pk if msa else None}
 
 
 def _from_quote(q) -> dict:
@@ -142,7 +164,7 @@ def build(request, pk=None):
                   status=422 if request.method == "POST" else 200)
 
 
-DOC_TITLES = {**KIND_NAMES, "NDA": "Non-Disclosure Agreement"}
+DOC_TITLES = dict(KIND_NAMES)
 
 
 def _doc_parts(c, title: str) -> list:
@@ -171,6 +193,24 @@ def _summary(c) -> list:
 
     def hours(v):
         return f"{float(v):g}"
+    if c.type in ("NDA", "Contractor") and c.built:
+        m = min(c.term_months or 36, 36) if c.type == "Contractor" else (c.term_months or 36)
+        span = f"{m // 12} year{'s' if m != 12 else ''}" if m % 12 == 0 else f"{m} months"
+        out = [("Starts", f"{c.start_date:%B %-d, %Y}" if c.start_date else "On signing")]
+        if c.type == "NDA":
+            return out + [("Protects", "Both parties"), ("Lasts", span)]
+        if c.overage_rate:
+            out.append(("Pay rate", money(c.overage_rate) + " an hour"))
+        return out + [("No taking our clients", f"{span} after it ends"), ("Notice to end", f"{c.notice_days} days")]
+    if c.type == "One-time" and c.built:
+        out = [("Fixed price", money(c.flat_fee))] if c.flat_fee else []
+        if c.overage_rate:
+            out.append(("Extra work" if c.flat_fee else "Hourly rate", money(c.overage_rate) + " an hour"))
+        if c.included_hours and not c.flat_fee:
+            out.append(("Estimate", f"{hours(c.included_hours)} hours"))
+        if c.trip_fee:
+            out.append(("Trip charge", money(c.trip_fee)))
+        return out + [("Starts", f"{c.start_date:%B %-d, %Y}" if c.start_date else "On signing"), ("Ongoing service", "None")]
     if c.type not in ("Managed", "Break/fix"):
         return []
     out = []
@@ -233,7 +273,8 @@ def doc_context(c, for_pdf=False) -> dict:
     return {**login_brand(), "c": c, "client": cl, "company": name, "logo_url": logo_url(), "logo_src": _logo_src(for_pdf), "logo_light": _logo_light(), "co": co,
             "accent": Setting.get("brand.color", "") or "#0A4B85", "doc_title": title, "doc_eyebrow": "Agreement",
             "doc_date": sig.created_at if sig else (c.our_signed_at or timezone.now()), "doc_status": status,
-            "provider_role": "Business Associate" if baa else "Service provider", "client_role": "Covered Entity" if baa else "Client",
+            "provider_role": "Business Associate" if baa else "Company" if c.type == "Contractor" else "Service provider",
+            "client_role": "Covered Entity" if baa else "Contractor" if c.type == "Contractor" else "Client",
             "client_lines": [x for x in (cl.address, town) if x], "client_contact": person.name if person else "",
             "parts": _doc_parts(c, title), "summary": _summary(c),
             "scope_html": legal.to_html(c.scope), "terms_html": legal.to_html(c.terms), "signature": sig, "price_lines": lines,
