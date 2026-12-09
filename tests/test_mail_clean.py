@@ -77,3 +77,29 @@ def test_try_failed_emails_again(smtp2go):
     assert mail.deliver_outbox() == {"sent": 1, "failed": 0}
     row.refresh_from_db()
     assert row.status == "sent" and sent[0]["custom_headers"][0]["value"] == FOLDED.strip()
+
+
+def test_email_layout_band_strip_and_signature(db, settings):
+    """Client emails: the title, the ticket strip, the tech's signature block and the help footer; staff emails get none of the client footer."""
+    from types import SimpleNamespace as N
+
+    from django.template.loader import render_to_string
+
+    from apps.core import mail
+    from apps.core.models import Setting
+    Setting.put("company.phone", "(602) 555-0100")
+    Setting.put("email.support_address", "support@example.com")
+    t = N(number="T-55", subject="Printer won't print", status="Waiting on client", assigned_to=N(name="Chris Contractor"))
+    ctx = {"t": t, "m": N(body="Hi Maria,\n\nPlease restart it.", author_name="Casey Hervey"), "link": "https://x.test/t/1/", "company": "Weststar MSP"}
+    html = mail.render_html("email/ticket_reply", ctx, render_to_string("email/ticket_reply.txt", ctx), "Re: [T-55] Printer")
+    for bit in ("An update on your ticket", "T-55 · Printer won&#x27;t print", "Your technician", "Chris Contractor", "Waiting on client", "Please restart it.",
+                ">Casey Hervey<", "Weststar MSP Help Desk · (602) 555-0100", ">CH<", "Or just reply to this email.", "Need help? Call (602) 555-0100, email support@example.com, or open a ticket in your portal.",
+                "Please don&#x27;t send passwords or patient information by email."):
+        assert bit in html, bit
+    assert html.count("Casey Hervey") == 1 and "—" not in html.split("Please restart it.")[1].split("View or reply")[0]  # the sign-off moved into the block, no stray dash
+    assert mail._split_signature(["Thanks!", "", "— Weststar MSP"]) == (["Thanks!"], "Weststar MSP")
+    assert mail._split_signature(["Thanks!", "", "—"]) == (["Thanks!"], "")
+    assert mail._split_signature(["Price — includes tax", "More"]) == (["Price — includes tax", "More"], "")
+    sctx = {"what": "Contract signed", "detail": "Signed by Dana", "link": "https://x.test/m/contracts/1/"}
+    staff = mail.render_html("email/portal_staff_notice", sctx, render_to_string("email/portal_staff_notice.txt", sctx), "Contract signed")
+    assert "Need help?" not in staff and "patient information" not in staff

@@ -1,27 +1,40 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>{{ subject }}</title></head>
-<body style="margin:0;padding:0;background:#F2F4F7;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#101828;">
+<body style="margin:0;padding:0;background:#E9ECF1;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1C2530;">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0;">{{ preheader }}</span>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2F4F7;padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#E9ECF1;padding:24px 12px;">
 <tr><td align="center">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
-    <tr><td style="padding:4px 4px 16px;">
-      {% if logo_abs and logo_light %}<span style="display:inline-block;background:#0b2a3f;border-radius:6px;padding:12px 16px;"><img src="{{ logo_abs }}" alt="{{ company }}" style="max-height:38px;max-width:200px;display:block;border:0;"></span>{% elif logo_abs %}<img src="{{ logo_abs }}" alt="{{ company }}" style="max-height:44px;max-width:220px;display:block;border:0;">{% else %}<span style="font-size:20px;font-weight:700;color:{{ brand_color }};">{{ company }}</span>{% endif %}
-    </td></tr>
-    <tr><td style="background:#FFFFFF;border-radius:12px;border-top:4px solid {{ brand_color }};padding:28px 28px 24px;box-shadow:0 1px 3px rgba(16,24,40,.08);">
-      {% if meta %}<div style="font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#667085;margin:0 0 14px;">{{ meta }}</div>{% endif %}
-      <div style="font-size:15px;line-height:1.6;color:#101828;">{{ body_html }}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#FFFFFF;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(16,34,56,.10);">
+    {# The band: the brand colour behind a white logo; a white band with a brand rule under a dark logo or the name. #}
+    {% if logo_abs and logo_light %}<tr><td style="background:{{ brand_color }};padding:22px 30px;border-radius:8px 8px 0 0;"><img src="{{ logo_abs }}" alt="{{ company }}" style="max-height:42px;max-width:220px;display:block;border:0;"></td></tr>
+    {% else %}<tr><td style="background:#FFFFFF;padding:22px 30px 18px;border-bottom:4px solid {{ brand_color }};border-radius:8px 8px 0 0;">{% if logo_abs %}<img src="{{ logo_abs }}" alt="{{ company }}" style="max-height:44px;max-width:220px;display:block;border:0;">{% else %}<span style="font-size:21px;font-weight:700;color:{{ brand_color }};">{{ company }}</span>{% endif %}</td></tr>{% endif %}
+    <tr><td style="padding:26px 30px 26px;">
+      {% if heading %}<div style="font-size:19px;font-weight:700;line-height:1.3;color:#1C2530;margin:0 0 3px;">{{ heading }}</div>{% endif %}
+      {% if meta %}<div style="font-size:13px;color:#667383;margin:0 0 18px;">{{ meta }}</div>{% endif %}
+      {% if strip %}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E1E6EC;border-radius:6px;margin:0 0 22px;border-collapse:separate;"><tr>
+        {% for label, value, tone in strip %}<td style="padding:9px 12px;{% if not forloop.last %}border-right:1px solid #E1E6EC;{% endif %}vertical-align:top;">
+          <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667383;margin-bottom:3px;white-space:nowrap;">{{ label }}</div>
+          {% if tone %}<span style="display:inline-block;font-size:11.5px;font-weight:700;padding:2px 10px;border-radius:10px;{% if tone == 'good' %}background:#DFF3E6;color:#17663A;{% elif tone == 'wait' %}background:#FDF0D2;color:#8A5A00;{% elif tone == 'done' %}background:#E8ECF0;color:#4B5B6B;{% else %}background:#E4ECFF;color:#2A4BC0;{% endif %}">{{ value }}</span>{% else %}<div style="font-size:13px;font-weight:700;color:#1C2530;white-space:nowrap;">{{ value }}</div>{% endif %}</td>{% endfor %}
+      </tr></table>{% endif %}
+      <div style="font-size:15px;line-height:1.6;color:#1C2530;">{{ body_html }}</div>
       {% if cta_url %}
-      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 4px;"><tr><td style="border-radius:8px;background:{{ brand_color }};">
-        <a href="{{ cta_url }}" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:8px;">{{ cta_label }}</a>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 4px;"><tr><td style="border-radius:6px;background:{{ brand_color }};">
+        <a href="{{ cta_url }}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:6px;">{{ cta_label }}</a>
       </td></tr></table>
       {% endif %}
-      {% if reply_note %}<p style="font-size:13px;color:#667085;margin:18px 0 0;">{{ reply_note }}</p>{% endif %}
+      {% if reply_note %}<p style="font-size:13px;color:#667383;margin:12px 0 0;">{{ reply_note }}</p>{% endif %}
+      {% if sig_name %}<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 0;border-top:1px solid #E1E6EC;width:100%;"><tr>
+        <td style="padding:18px 14px 0 0;width:46px;vertical-align:middle;"><div style="width:46px;height:46px;border-radius:23px;background:#0B2A3F;color:#FFFFFF;font-size:15px;font-weight:700;line-height:46px;text-align:center;">{{ sig_initials }}</div></td>
+        <td style="padding:18px 0 0;vertical-align:middle;"><div style="font-size:15px;font-weight:700;color:#1C2530;">{{ sig_name }}</div>
+          <div style="font-size:13px;color:#667383;line-height:1.5;">{{ sig_line }}{% if sig_email %}{% if sig_line %} · {% endif %}<a href="mailto:{{ sig_email }}" style="color:#667383;text-decoration:none;">{{ sig_email }}</a>{% endif %}</div></td>
+      </tr></table>{% endif %}
     </td></tr>
-    <tr><td style="padding:18px 8px;font-size:12px;line-height:1.6;color:#667085;text-align:center;">
-      <b style="color:#344054;">{{ company }}</b>{% if company_tagline %} · {{ company_tagline }}{% endif %}<br>
-      {% if company_address %}{{ company_address }}<br>{% endif %}
-      {% if company_phone %}{{ company_phone }}{% endif %}{% if company_phone and company_website %} · {% endif %}{% if company_website %}<a href="{{ company_website }}" style="color:#667085;">{{ company_website_short }}</a>{% endif %}
+  </table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
+    <tr><td style="padding:18px 8px 6px;font-size:12px;line-height:1.6;color:#667383;text-align:center;">
+      <b style="color:#3A4654;">{{ company }}</b>{% if company_tagline %} · {{ company_tagline }}{% endif %}{% if company_address %} · {{ company_address }}{% endif %}{% if company_website %} · <a href="{{ company_website }}" style="color:#667383;">{{ company_website_short }}</a>{% endif %}
+      {% if help_line %}<br>{{ help_line }}{% endif %}
+      {% if care_line %}<br>{{ care_line }}{% endif %}
     </td></tr>
   </table>
 </td></tr></table>

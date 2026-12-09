@@ -290,18 +290,72 @@ def render_html(template: str, ctx: dict, text: str, subject: str) -> str:
         pass
     link = ctx.get("link", "")
     t = ctx.get("t")
+    is_ticket = t is not None and hasattr(t, "number")
     drop = ("You can also just reply", f"Ticket {getattr(t, 'number', '§')}:")  # shown by the layout already
     lines = [ln for ln in text.splitlines() if not (link and link in ln) and not ln.strip().startswith(drop)]  # the button replaces the bare link
     while lines and not lines[-1].strip():
         lines.pop()
-    body = "\n".join(lines).replace("\n—\n", "\n\n")
-    meta = f"Ticket {t.number} · {t.subject}"[:120] if t is not None and hasattr(t, "number") else ctx.get("meta", "")
+    lines, sig_name = _split_signature(lines)
+    body = "\n".join(lines)
+    b = brand()
+    company = ctx.get("company") or Setting.get("company.name", "") or "Weststar MSP"
+    if sig_name.lower() == company.lower():
+        sig_name = ""  # signed by the company itself: the footer already says who we are
+    client_email = not template.rsplit("/", 1)[-1].startswith(("staff_", "morning_", "renewals", "portal_staff"))
+    support = Setting.get("email.support_address", "") or Setting.get("company.email", "")
+    ways = [x for x in (f"call {b['company_phone']}" if b["company_phone"] else "", f"email {support}" if support else "", "open a ticket in your portal") if x]
+    strip = []
+    if is_ticket and client_email:
+        status = getattr(t, "status", "") or "Open"
+        tone = "done" if status in ("Resolved", "Closed") else "wait" if status.startswith("Waiting") or status == "Scheduled" else "new" if status == "New" else "good"
+        tech = getattr(getattr(t, "assigned_to", None), "name", "") or "Help desk"
+        strip = [("Ticket", t.number, ""), ("Status", status, tone), ("Your technician", tech, "")]
+    meta = f"{t.number} · {t.subject}"[:120] if is_ticket else ctx.get("meta", "")
     return render_to_string("email/_layout.html", {
-        **brand(), **ctx, "subject": subject, "meta": meta, "body_html": mark_safe(linebreaks(urlize(body, nofollow=True, autoescape=True))),  # noqa: S308 — escaped by urlize
+        **b, **ctx, "company": company, "subject": subject, "meta": meta, "heading": HEADINGS.get(template, ""), "strip": strip,
+        "body_html": mark_safe(linebreaks(urlize(body, nofollow=True, autoescape=True))),  # noqa: S308 — escaped by urlize
         "cta_url": link, "cta_label": ctx.get("cta_label") or CTA.get(template, "Open"),
         "preheader": " ".join(body.split())[:140],
-        "reply_note": "You can reply to this email." if template.startswith("email/ticket") else "",
+        "reply_note": "Or just reply to this email." if template.startswith("email/ticket") else "",
+        "sig_name": sig_name, "sig_initials": "".join(w[0] for w in sig_name.split()[:2]).upper(), "sig_email": support if client_email else "",
+        "sig_line": " · ".join(x for x in (f"{company} Help Desk" if is_ticket else company, b["company_phone"]) if x),
+        "help_line": ("Need help? " + ", ".join(ways[:-1]) + (", or " if len(ways) > 1 else "") + ways[-1] + ".").replace("Need help? call", "Need help? Call").replace("Need help? email", "Need help? Email").replace("Need help? open", "Need help? Open") if client_email else "",
+        "care_line": "Please don't send passwords or patient information by email." if client_email else "",
     })
+
+
+HEADINGS = {  # the title under the band on each email
+    "email/ticket_reply": "An update on your ticket", "email/ticket_received": "We got your request", "email/ticket_closed": "Your ticket is resolved",
+    "email/invoice": "Your invoice", "email/quote": "Your quote", "email/contract": "An agreement for you to sign", "email/payment_receipt": "Payment received — thank you",
+    "email/payment_reminder": "A reminder about your invoice", "email/late_fee": "A late fee was added", "email/statement": "Your account statement",
+    "email/account_statement": "Your account statement", "email/autopay_failed": "We couldn't charge your payment method", "email/autopay_setup_link": "Set up AutoPay",
+    "email/portal_invite": "Your client portal", "email/portal_magic": "Your sign-in link", "email/portal_reset": "Reset your password", "email/signoff_copy": "Your signed service record",
+}
+
+
+def _split_signature(lines: list) -> tuple[list, str]:
+    """Take the sign-off off the end of an email's text ("—" then the name, or "— Name" and the company line) so the layout can
+    show it as a signature block. Returns (the lines without it, the name) — the name is "" when there is no sign-off."""
+    for i in range(len(lines) - 1, max(-1, len(lines) - 6), -1):
+        ln = lines[i].strip()
+        if ln == "—" and not any(x.strip() for x in lines[i + 1:]):  # a bare dash with nothing after it
+            head = lines[:i]
+            while head and not head[-1].strip():
+                head.pop()
+            return head, ""
+        if ln == "—" and i + 1 < len(lines) and lines[i + 1].strip():
+            name, rest = lines[i + 1].strip(), lines[i + 2:]
+        elif ln.startswith("— ") and len(ln) > 2:
+            name, rest = ln[2:].strip(), lines[i + 1:]
+        else:
+            continue
+        if len([r for r in rest if r.strip()]) > 1 or len(name) > 60:
+            return lines, ""   # more than a company line follows: not a plain sign-off, leave the text alone
+        head = lines[:i]
+        while head and not head[-1].strip():
+            head.pop()
+        return head, name
+    return lines, ""
 
 
 def own_addresses() -> set[str]:
