@@ -69,14 +69,6 @@ def test_secret_shows_saved_not_value(admin):
     assert "✓ Saved" in page and "sk_live_abc" not in page
 
 
-def test_ui_style_picker(admin):
-    admin.post("/profile/", {"ui_style": "terminal"})
-    page = admin.get("/profile/").content.decode()
-    assert 'data-style="terminal"' in page and "JetBrains+Mono" in page
-    admin.post("/profile/", {"ui_style": "nope"})
-    assert 'data-style="terminal"' in admin.get("/").content.decode()
-
-
 def test_forms_opened_directly_show_in_the_app_and_have_dates(admin):
     from apps.crm.models import Client
     r = admin.get("/m/clients/new/")

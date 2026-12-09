@@ -1,4 +1,4 @@
-"""Ocean glass is the system look: new staff get it with the icon menu, and can still switch in Profile."""
+"""One look for everyone: dark workspace with the navy side menu that opens by section. No style, theme or menu choices."""
 import pytest
 
 from apps.accounts.models import User
@@ -17,25 +17,29 @@ def me(client):
     return u
 
 
-def test_new_staff_get_ocean_glass_with_the_icon_menu(client, me):
-    assert (me.ui_style, me.menu_style) == ("ocean", "icons")
+def test_everyone_gets_the_one_look_with_the_folding_side_menu(client, me):
     html = client.get("/").content.decode()
-    assert 'data-style="ocean"' in html and 'data-look="ocean"' in html and 'data-mode="dark"' in html
-    assert "core/ocean.css" in html and 'class="rail"' in html
+    assert 'data-look="one"' in html and 'data-mode="dark"' in html and 'data-style="one"' in html
+    assert "core/one.css" in html and 'class="side one-nav"' in html and '<details class="nav-fold"' in html
+    for gone in ("ocean.css", "themes.css", "ui-styles.css", "paper.css", 'class="rail"', "tb-mode"):
+        assert gone not in html, gone
+    billing = client.get("/billing/").content.decode()
+    assert '<details class="nav-fold" open>' in billing  # the section you are in is open
 
 
-def test_picking_a_colour_theme_moves_to_classic_and_reset_comes_back(client, me):
-    client.post("/profile/", {"look": "forest"})
-    me.refresh_from_db()
-    assert (me.look, me.ui_style) == ("forest", "classic")
-    assert 'data-look="forest"' in client.get("/").content.decode()
-    client.post("/profile/", {"reset_look": "1"})
-    assert User.objects.get(pk=me.pk).ui_style == "ocean"
+def test_no_look_settings_left(client, me):
+    page = client.get("/profile/").content.decode()
+    for gone in ("ui_style", "menu_style", "reset_look", 'name="look"', "Theme"):
+        assert gone not in page, gone
+    client.post("/profile/", {"look": "forest"})  # an old form post changes nothing and does not error
+    assert 'data-look="one"' in client.get("/").content.decode()
+    assert client.get("/settings/appearance/").status_code == 404
+    assert not hasattr(User, "ui_style")
 
 
 @pytest.mark.django_db
 def test_help_desk_board_and_its_own_look(client):
-    """The help desk opens as a board in the light "desk" look; other pages keep the user's style. Dropping a card saves the status."""
+    """The help desk opens as a board with the help desk layout sheet; other pages do not load it. Dropping a card saves the status."""
     from apps.core.models import Setting
     from apps.crm.models import Client
     from apps.helpdesk.models import Ticket

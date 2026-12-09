@@ -90,7 +90,6 @@ def _status() -> dict:
     st["users"] = (f"{User.objects.filter(is_active=True).count()} staff", "")
     st["queues"] = (f"{Queue.objects.count()} queues", "")
     st["company"] = (Setting.get("company.name", "") or "Not set", "")
-    st["appearance"] = ("Light · Dark", "")
     failed = LoginAttempt.objects.filter(success=False, created_at__date=timezone.localdate()).count()
     st["security_log"] = (f"{failed} failed today", "warn", f"{failed} failed sign-ins today") if failed >= 10 else \
         ((f"{failed} failed today", "warn") if failed else ("Clean today", "good"))

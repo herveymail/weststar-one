@@ -9,7 +9,7 @@ def H(title, help_text=""):
     return ("#", title, "section", help_text)
 
 SETTINGS = [
-    ("general", "General", "Your company, numbers, hours and how the app looks", [
+    ("general", "General", "Your company, numbers and hours", [
         ("company", "Company profile", "Name, address, phone, emails, hours", [H("Company"), ("company.name", "Company name", T), ("company.tagline", "Tagline", T), ("company.phone", "Phone", T), ("company.after_hours_phone", "After-hours phone", T), ("company.email", "Email", T),
             ("company.billing_email", "Billing email", T), ("company.noc_email", "NOC email", T), ("company.dispatch_email", "Dispatch email", T), H("Address & web"), ("company.address", "Address", TA), ("company.website", "Website", T),
             H("More"), ("company.hours", "Operating hours (shown to clients)", T), ("company.service_area", "Service area", T), ("company.license_number", "License number", T), ("app.timezone", "Time zone", T, "e.g. America/Denver"), ("email.signature", "Email signature", TA)]),
@@ -44,7 +44,6 @@ SETTINGS = [
             ("numbers.quote_prefix", "Quote prefix (default QT-)", T), ("numbers.quote_padding", "Quote number digits", I),
             ("numbers.contract_prefix", "Contract prefix (default CT-)", T), ("numbers.project_prefix", "Project prefix (default PRJ-)", T), ("billing.default_tax_rate", "Default tax rate %", T), ("billing.hourly_rate", "Default hourly rate", T), ("billing.mileage_rate", "Mileage rate per mile", T), ("billing.net_terms", "Default net terms (days)", I)]),
         ("hours", "Hours & switches", "Business hours and helpdesk switches", [("app.business_hours", "Business hours", T), ("tickets.auto_assign", "Auto-assign new tickets", B)]),
-        ("appearance", "Appearance", "Default look for new users (each person can change theirs in Profile)", [("app.default_look", "Theme for new users", SEL, ["paper", "indigo", "weststar", "slate", "forest", "teal", "violet", "rose", "sunset", "sand", "contrast", "graphite", "midnight", "nord", "neon"])]),
         ("branding", "Branding & logo", "Logo, app name and the sign-in page", [H("Logo"), ("brand.logo", "Logo", IMG, "PNG, JPG, WebP or SVG, up to 2 MB. A wide logo on a transparent background looks best. Shown on sign-in, in the menu and in the client portal."),
             H("Names & colour"), ("brand.color", "Brand colour for emails and documents (e.g. #0A4B85)", T), ("brand.app_name", "App name", T), ("brand.welcome", "Dashboard welcome", T),
             H("Sign-in page"), ("brand.login_heading", "Headline", T, "e.g. One vendor. One bill. One phone number."), ("brand.login_text", "Text under the headline", TA),
@@ -192,7 +191,7 @@ GROUP_ICONS = {"general": "bi-sliders", "helpdesk": "bi-headset", "comms": "bi-e
                "people": "bi-people", "integrations": "bi-plug", "system": "bi-shield-lock"}
 TILE_LOOK = {
     "company": ("bi-building", "#d97706"), "legal": ("bi-bank2", "#475569"), "numbers": ("bi-123", "#059669"), "hours": ("bi-clock", "#2563eb"),
-    "appearance": ("bi-palette", "#c25f76"), "branding": ("bi-brush", "#db2777"), "company_extras": ("bi-megaphone", "#ea580c"),
+    "branding": ("bi-brush", "#db2777"), "company_extras": ("bi-megaphone", "#ea580c"),
     "tickets": ("bi-ticket-detailed", "#6366f1"), "sla": ("bi-stopwatch", "#dc2626"), "email_in": ("bi-inbox", "#0891b2"),
     "ticket_emails": ("bi-envelope-check", "#2563eb"), "afterhours": ("bi-moon-stars", "#4f46e5"), "queues": ("bi-diagram-3", "#2c5cc5"),
     "saved_replies": ("bi-chat-left-quote", "#0d9488"), "portal": ("bi-globe", "#0891b2"),

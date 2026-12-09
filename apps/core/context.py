@@ -26,7 +26,7 @@ def app_context(request):
             nav.append({"group": group, "short": short, "icon": icon, "items": visible, "active": any(i["active"] for i in visible),
                         "color": NAV_COLORS.get(group, "slate")})
     from apps.core.branding import logo_url
-    desk = path.startswith("/tickets")  # the help desk has its own light look (desk.css), whatever style the rest of the app uses
+    desk = path.startswith("/tickets")  # ticket pages load the help desk layout (desk.css)
     return {
         "settings_nav": _settings_nav(user, path) if path.startswith("/settings/") else None,
         **(_auth_copy() if path.startswith(("/login", "/account")) else {}),
@@ -36,11 +36,6 @@ def app_context(request):
         "limited_login": limited,
         "open_form": open_form,
         "desk": desk,
-        "look": "desk" if desk else user.look,
-        "ui_style": "desk" if desk else user.ui_style,
-        "ui_font": "" if desk else __import__("apps.core.ui_styles", fromlist=["font_query"]).font_query(user.ui_style),
-        # Ocean glass brings its own (dark) colours; the colour themes only apply to the other styles.
-        "look_mode": "light" if desk else "dark" if user.ui_style == "ocean" else __import__("apps.core.themes", fromlist=["mode"]).mode(user.look),
         "can_tickets_edit": can(user, "tickets", "edit"),
         "open_ticket_count": _open_count(user),
         "clocked_in": _clocked_in(user),

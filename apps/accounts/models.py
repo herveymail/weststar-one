@@ -25,9 +25,6 @@ class User(AbstractBaseUser):
                                             help_text="For a contractor: pick clients and this login can only see and work tickets for them — nothing else in the system.")
     title = models.CharField(max_length=100, blank=True)
     phone = models.CharField(max_length=50, blank=True)
-    menu_style = models.CharField("Side menu", max_length=10, choices=[("icons", "Icon bar with pop-out menus"), ("list", "Full list, everything open")], default="icons")
-    ui_style = models.CharField("Style", max_length=20, choices=[(t[0], t[1]) for t in __import__("apps.core.ui_styles", fromlist=["STYLES"]).STYLES], default="ocean")
-    look = models.CharField("Theme", max_length=20, choices=[(t[0], t[1]) for t in __import__("apps.core.themes", fromlist=["THEMES"]).THEMES], default="paper")
     tickets_ui = models.CharField("Ticket screen", max_length=10, choices=[("board", "Board (tickets as cards in columns by status)"), ("classic", "List (one ticket per row, full ticket page)"),
                                                                            ("grid", "Grid (sortable table, ticket opens beside it)")], default="board")
     support_access = models.BooleanField("Can open the System support screen", default=False)

@@ -259,35 +259,13 @@ def profile_view(request):
         User.objects.filter(pk=user.pk).update(tickets_ui=request.POST["tickets_ui"])
         messages.success(request, "Ticket screen changed.")
         return redirect("/profile/")
-    if request.method == "POST" and request.POST.get("reset_look"):
-        User.objects.filter(pk=user.pk).update(look="paper", ui_style="ocean", menu_style="icons", tickets_ui="board")
-        messages.success(request, "Back to the standard Weststar ONE look.")
-        return redirect("/profile/")
-    if request.method == "POST" and request.POST.get("menu_style") in ("icons", "list"):
-        User.objects.filter(pk=user.pk).update(menu_style=request.POST["menu_style"])
-        return redirect("/profile/")
-    from apps.core.themes import BY_KEY
-    from apps.core.ui_styles import BY_KEY as STYLE_KEYS
-    if request.method == "POST" and request.POST.get("ui_style") in STYLE_KEYS:
-        User.objects.filter(pk=user.pk).update(ui_style=request.POST["ui_style"])
-        messages.success(request, "Style changed.")
-        return redirect("/profile/")
-    if request.method == "POST" and request.POST.get("look") in BY_KEY:
-        User.objects.filter(pk=user.pk).update(look=request.POST["look"])
-        if user.ui_style == "ocean":  # Ocean glass has its own colours, so a colour theme needs one of the other styles
-            User.objects.filter(pk=user.pk).update(ui_style="classic")
-        nxt = request.POST.get("next", "")
-        if nxt.startswith("/") and not nxt.startswith("//"):
-            return redirect(nxt)  # the dark-mode button in the top bar
-        messages.success(request, "Look changed.")
-        return redirect("/profile/")
     form = ProfileForm(request.POST or None, instance=user)
     if request.method == "POST" and form.is_valid():
         form.save()
         audit(request, "update", "user", user.pk, "Updated own profile")
         messages.success(request, "Profile saved.")
         return redirect("/profile/")
-    return render(request, "accounts/profile.html", {"themes": __import__("apps.core.themes", fromlist=["THEMES"]).THEMES, "styles": __import__("apps.core.ui_styles", fromlist=["STYLES"]).STYLES, "form": form,
+    return render(request, "accounts/profile.html", {"form": form,
                                                      "app_version": __import__("django.conf", fromlist=["settings"]).settings.APP_VERSION})
 
 

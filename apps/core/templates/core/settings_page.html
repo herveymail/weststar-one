@@ -15,12 +15,6 @@
     {% for f in sec.fields %}{% with fid="s-"|add:f.key|slugify %}
       {% if f.type == "bool" %}
       <label class="set-switch wide"><span>{{ f.label }}{% if f.help %}<small>{{ f.help }}</small>{% endif %}</span><input type="checkbox" role="switch" name="{{ f.key }}"{% if f.value == "true" %} checked{% endif %}></label>
-      {% elif f.w == "theme" %}
-      <div class="field wide"><span class="label">{{ f.label }}</span>
-        <div class="theme-grid">{% for t in f.themes %}
-          <label class="theme-card{% if f.value == t.0 %} on{% endif %}"><input type="radio" name="{{ f.key }}" value="{{ t.0 }}"{% if f.value == t.0 %} checked{% endif %}>
-            <span class="theme-mini" style="background:{{ t.3.0 }}"><span class="tm-nav" style="background:{{ t.3.1 }}"></span><span class="tm-body"><span class="tm-bar" style="background:{{ t.3.2 }}"></span><span class="tm-card"></span><span class="tm-card short"></span></span></span><span class="theme-name">{{ t.1 }}{% if t.2 == "dark" %} <span class="pill">Dark</span>{% endif %}</span></label>
-        {% endfor %}</div></div>
       {% elif f.w == "cards" or f.type == "select" and f.choices|length <= 3 and f.w != "segment" %}
       <div class="field wide">{% if f.label != sec.title %}<span class="label">{{ f.label }}</span>{% endif %}
         <div class="set-cards">{% for o, lab in f.choices %}
