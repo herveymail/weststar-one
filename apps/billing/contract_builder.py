@@ -322,7 +322,84 @@ def build(c, save=True):
     return c
 
 
-def create_billing(c, user=None) -> dict:
+def first_month_part(c, today=None) -> dict | None:
+    """The monthly fee for the days left in the starting month (the recurring invoice only starts on the next 1st)."""
+    from calendar import monthrange
+    from datetime import date
+
+    from django.utils import timezone
+    today = today or timezone.localdate()
+    start = c.start_date if c.start_date and c.start_date > today else today
+    total = monthly_total(c)
+    if start.day == 1 or not total:
+        return None
+    dim = monthrange(start.year, start.month)[1]
+    days = dim - start.day + 1
+    return {"amount": (total * days / dim).quantize(Decimal("0.01")), "days": days, "of": dim,
+            "label": f"Managed services — {start:%b %-d} to {date(start.year, start.month, dim):%b %-d, %Y} ({days} of {dim} days)"}
+
+
+def _client_changes(c) -> dict:
+    """What the client's account should say once this contract is in force."""
+    cl, out = c.client, {}
+    if cl.status in ("Lead", "Inactive", "Former"):
+        out["status"] = "Active"
+    if c.type == "Managed" and not (cl.plan or "").startswith("Managed"):
+        out["plan"] = "Managed"
+    if c.type == "Break/fix" and cl.plan != "Break/fix":
+        out["plan"] = "Break/fix"
+    if c.type in ("Managed", "Break/fix") and c.overage_rate and cl.hourly_rate != c.overage_rate:
+        out["hourly_rate"] = c.overage_rate
+    return out
+
+
+def setup_steps(c) -> list[str]:
+    """Plain-words list of what "Set up billing and the account" will still do for this contract."""
+    if c.type not in ("Managed", "Break/fix", "One-time") or not c.built:
+        return []
+    out = []
+    if c.type == "Managed" and not c.recurring_id and monthly_total(c) > 0:
+        out.append(f"Start the monthly recurring invoice ({_money(monthly_total(c))}, billed on the 1st)")
+    if not c.setup_invoice_id:
+        if c.type == "Managed" and c.setup_fee:
+            out.append(f"Make a draft invoice for the {_money(c.setup_fee)} onboarding fee")
+        if c.type == "One-time" and (c.flat_fee or extra_charges(c)):
+            out.append(f"Make a draft invoice for the job ({_money((c.flat_fee or ZERO) + sum((a for _l, a in extra_charges(c)), ZERO))})")
+    ch = _client_changes(c)
+    if "status" in ch:
+        out.append("Mark the client Active")
+    if "plan" in ch:
+        out.append(f"Set the client's plan to {ch['plan']}")
+    if "hourly_rate" in ch:
+        out.append(f"Set the client's hourly rate to {_money(ch['hourly_rate'])}")
+    return out
+
+
+def setup_account(c, user=None, prorate=False) -> list[str]:
+    """Everything a signed contract needs behind it: recurring invoice, first invoice, and the client's plan and rate. Safe to run twice."""
+    from apps.crm.models import Client
+    done = []
+    ch = _client_changes(c)
+    made = create_billing(c, user, prorate=prorate)
+    if made.get("recurring"):
+        r = made["recurring"]
+        done.append(f"recurring invoice of ${r.total:,.2f} a month, first one on {r.next_run:%b %-d, %Y}")
+    if made.get("invoice"):
+        inv = made["invoice"]
+        what = "the job" if c.type == "One-time" else " and ".join(x for x in ("the onboarding fee" if c.setup_fee else "", "the rest of this month" if made.get("prorated") else "") if x)
+        done.append(f"draft invoice {inv.number} for {what} (${inv.total:,.2f})")
+    if ch:
+        Client.objects.filter(pk=c.client_id).update(**ch)
+        if "status" in ch:
+            done.append("client marked Active")
+        if "plan" in ch:
+            done.append(f"plan set to {ch['plan']}")
+        if "hourly_rate" in ch:
+            done.append(f"hourly rate set to {_money(ch['hourly_rate'])}")
+    return done
+
+
+def create_billing(c, user=None, prorate=False) -> dict:
     """From a signed managed-services contract: the recurring monthly invoice, and a draft invoice for the onboarding fee."""
     from datetime import date, timedelta
 
@@ -341,7 +418,7 @@ def create_billing(c, user=None) -> dict:
     today = timezone.localdate()
     with transaction.atomic():
         c = Contract.objects.select_for_update().select_related("client").get(pk=c.pk)
-        if not c.recurring_id and monthly_total(c) > 0:
+        if c.type == "Managed" and not c.recurring_id and monthly_total(c) > 0:
             start = c.start_date if c.start_date and c.start_date > today else today
             first = start if start.day == 1 else date(start.year + (start.month == 12), start.month % 12 + 1, 1)   # billed in advance on the 1st
             r = RecurringInvoice.objects.create(name=c.name[:200], client=c.client, frequency="Month", next_run=first, status="Active", tax_rate=tax,
@@ -359,11 +436,24 @@ def create_billing(c, user=None) -> dict:
                 RecurringLine.objects.create(schedule=r, description=desc, qty=qty, rate=rate, taxable=labor_tax, sort_order=i)
             r.recalc()
             c.recurring = made["recurring"] = r
-        if not c.setup_invoice_id and c.setup_fee:
+        first_lines = []
+        if c.type == "One-time":
+            if c.flat_fee:
+                first_lines.append((f"{c.name} — fixed price per agreement {c.number or c.name}", c.flat_fee))
+            first_lines += extra_charges(c)
+        else:
+            if c.setup_fee:
+                first_lines.append((f"One-time onboarding fee per agreement {c.number or c.name}", c.setup_fee))
+            part = first_month_part(c, today) if prorate else None
+            if part:
+                first_lines.append((part["label"], part["amount"]))
+                made["prorated"] = part["amount"]
+        if not c.setup_invoice_id and first_lines:
             inv = Invoice.objects.create(number=next_number("invoice"), client=c.client, status="Draft", invoice_date=today,
                                          due_date=today + timedelta(days=c.client.net_terms or 0), tax_rate=tax,
-                                         scope=f"Onboarding — {c.name}"[:255], created_by=user)
-            InvoiceLine.objects.create(invoice=inv, description=f"One-time onboarding fee per agreement {c.number or c.name}", qty=1, rate=c.setup_fee, taxable=labor_tax)
+                                         scope=(c.name if c.type == "One-time" else f"Getting started — {c.name}")[:255], created_by=user)
+            for desc, amt in first_lines:
+                InvoiceLine.objects.create(invoice=inv, description=desc[:500], qty=1, rate=amt, taxable=labor_tax)
             inv.recalc()
             c.setup_invoice = made["invoice"] = inv
         if made:

@@ -300,31 +300,25 @@ def page(request, pk):
     from . import drive_backup
     return render(request, "billing/contract_page.html", {**doc_context(c), "drive_on": drive_backup.enabled(), "link": contract_link(c) if c.status != "Cancelled" else "",
                                                           "kind_name": KIND_NAMES.get(c.type, c.type),
-                                                          "can_bill": c.type == "Managed" and c.built and c.status == "Active" and can(request.user, "billing", "edit"),
-                                                          "bill_todo": (not c.recurring_id and builder.monthly_total(c) > 0) or (not c.setup_invoice_id and bool(c.setup_fee)),
+                                                          "can_bill": c.type in ("Managed", "Break/fix", "One-time") and c.built and c.status == "Active" and can(request.user, "billing", "edit"),
+                                                          "setup_steps": builder.setup_steps(c), "first_part": builder.first_month_part(c) if c.type == "Managed" and not c.recurring_id and not c.setup_invoice_id else None,
                                                           "can_edit": can(request.user, "billing", "edit"), "editable": not c.signed and c.status in ("Draft", "Sent"),
                                                           "schedules": c.schedules.filter(archived_at__isnull=True) if c.type == "MSA" else []})
 
 
 @login_required
 def billing(request, pk):
-    """Signed managed-services contract → the recurring monthly invoice and a draft invoice for the onboarding fee."""
+    """Signed contract → recurring invoice, first invoice, and the client's plan and hourly rate, in one click."""
     if request.method != "POST" or not can(request.user, "billing", "edit"):
         raise PermissionDenied
     c = get_object_or_404(Contract.objects.select_related("client"), pk=pk, archived_at__isnull=True)
-    if c.type != "Managed" or not c.built or c.status != "Active":
-        messages.error(request, "Billing is set up from a signed managed services contract.")
+    if c.type not in ("Managed", "Break/fix", "One-time") or not c.built or c.status != "Active":
+        messages.error(request, "Billing is set up once the contract is signed and active.")
         return redirect(f"/billing/contract/{c.pk}/")
-    made = builder.create_billing(c, request.user)
-    bits = []
-    if made.get("recurring"):
-        r = made["recurring"]
-        bits.append(f"a recurring invoice of ${r.total:,.2f} a month, first one on {r.next_run:%b %-d, %Y}")
-    if made.get("invoice"):
-        bits.append(f"draft invoice {made['invoice'].number} for the onboarding fee")
-    if bits:
-        audit(request, "create", "contracts", c.pk, f"Set up billing from {c.name}: " + " and ".join(bits), area="billing")
-        messages.success(request, "Created " + " and ".join(bits) + ".")
+    done = builder.setup_account(c, request.user, prorate=bool(request.POST.get("prorate")))
+    if done:
+        audit(request, "create", "contracts", c.pk, f"Set up billing and account from {c.name}: " + "; ".join(done), area="billing")
+        messages.success(request, "Done: " + "; ".join(done) + ".")
     else:
         messages.info(request, "Billing for this contract is already set up.")
     return redirect(f"/billing/contract/{c.pk}/")

@@ -131,7 +131,7 @@ def test_hourly_contract_and_baa(acct, acme):
         assert want in b.terms, want
     assert b.scope == "" and not b.include_msa and "{" not in b.terms
     page = acct.get(f"/billing/contract/{b.pk}/").content.decode()
-    assert "Business Associate Agreement" in page and "Create recurring billing" not in page
+    assert "Business Associate Agreement" in page and "Set up billing &amp; account" not in page
 
 
 def test_recurring_billing_from_a_signed_contract(acct, acme):
@@ -144,7 +144,7 @@ def test_recurring_billing_from_a_signed_contract(acct, acme):
     assert not RecurringInvoice.objects.exists()
     ContractSignature.objects.create(contract=c, signed_name="Dana Lee", content_hash="x")
     Contract.objects.filter(pk=c.pk).update(status="Active")
-    assert "Create recurring billing" in acct.get(f"/billing/contract/{c.pk}/").content.decode()
+    assert "Set up billing &amp; account" in acct.get(f"/billing/contract/{c.pk}/").content.decode()
     acct.post(f"/billing/contract/{c.pk}/billing/")
     acct.post(f"/billing/contract/{c.pk}/billing/")                      # twice: still one of each
     r, inv = RecurringInvoice.objects.get(), Invoice.objects.get()
@@ -154,7 +154,7 @@ def test_recurring_billing_from_a_signed_contract(acct, acme):
     assert (inv.total, inv.status) == (D("500.00"), "Draft")
     c.refresh_from_db()
     page = acct.get(f"/billing/contract/{c.pk}/").content.decode()
-    assert c.recurring == r and c.setup_invoice == inv and inv.number in page and "Create recurring billing" not in page
+    assert c.recurring == r and c.setup_invoice == inv and inv.number in page and "Set up billing &amp; account" not in page
 
 
 def test_included_hours_never_say_unlimited(acct, acme):
@@ -432,3 +432,39 @@ def test_one_time_nda_and_contractor_agreements(client):
     # a contractor is not a client we bill
     from apps.billing.insights import billing_check
     assert "Pat Tech LLC" not in [row["client"].name for row in billing_check()["rows"]]
+
+
+def test_one_button_sets_up_billing_and_the_account(acct, acme):
+    """Signed contract → recurring invoice, first invoice (with the rest of the month if asked), and the client's plan, rate and status."""
+    from datetime import date
+
+    from apps.billing.models import Invoice, RecurringInvoice
+    acme.status, acme.plan = "Lead", ""
+    acme.save()
+    acct.post("/billing/contract/build/", {**MSP, "client": acme.pk})
+    c = Contract.objects.get(type="Managed")
+    assert "Once the client signs, one click will:" in acct.get(f"/billing/contract/{c.pk}/").content.decode()
+    Contract.objects.filter(pk=c.pk).update(status="Active")
+    page = acct.get(f"/billing/contract/{c.pk}/").content.decode()
+    for bit in ("Start the monthly recurring invoice", "onboarding fee", "Mark the client Active", "Set the client&#x27;s plan to Managed", "hourly rate to $150"):
+        assert bit in page, bit
+    part = builder.first_month_part(c)
+    acct.post(f"/billing/contract/{c.pk}/billing/", {"prorate": "1"})
+    acme.refresh_from_db()
+    assert (acme.status, acme.plan, acme.hourly_rate) == ("Active", "Managed", D("150"))
+    assert RecurringInvoice.objects.count() == 1
+    inv = Invoice.objects.get()
+    assert inv.status == "Draft" and inv.subtotal == D("500") + (part["amount"] if part else 0)
+    assert (date.today().day == 1) == (part is None)
+    assert "Billing and the client's account are set up" in acct.get(f"/billing/contract/{c.pk}/").content.decode()
+
+    # break/fix: plan and rate only; one-time: a draft invoice for the job
+    acct.post("/billing/contract/build/", {"kind": "One-time", "client": acme.pk, "notice_days": "30", "service_notes": "Replace switch", "flat_fee": "1200", "extra_charges": "Network switch: 300"})
+    o = Contract.objects.get(type="One-time")
+    Contract.objects.filter(pk=o.pk).update(status="Active")
+    acct.post(f"/billing/contract/{o.pk}/billing/")
+    acct.post(f"/billing/contract/{o.pk}/billing/")
+    job = Invoice.objects.exclude(pk=inv.pk).get()
+    assert job.status == "Draft" and job.subtotal == D("1500") and RecurringInvoice.objects.count() == 1
+    acme.refresh_from_db()
+    assert acme.plan == "Managed"  # a one-time job doesn't change the plan

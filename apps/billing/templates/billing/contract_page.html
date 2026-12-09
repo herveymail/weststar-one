@@ -43,12 +43,18 @@
       </dl>
       {% for label, amt in price_lines %}{% if forloop.first %}<div class="small muted" style="margin-top:4px">Price breakdown</div>{% endif %}<div class="small" style="display:flex;gap:8px"><span style="flex:1">{{ label }}</span><span>{{ amt|dollars }}</span></div>{% endfor %}
     </section>
-    {% if c.type == "Managed" and c.built %}<section class="card pad stack" style="gap:8px"><h2>Billing</h2>
+    {% if c.built and c.type == "Managed" or c.built and c.type == "Break/fix" or c.built and c.type == "One-time" %}<section class="card pad stack" style="gap:8px"><h2>Billing &amp; account</h2>
       {% if c.recurring %}<div class="small">Recurring invoice: <a href="/m/recurring/?open_form=/m/recurring/{{ c.recurring.pk }}/">{{ c.recurring.name }}</a> · {{ c.recurring.total|dollars }} a month · next {{ c.recurring.next_run|date:"M j, Y" }} · {{ c.recurring.status }}</div>{% endif %}
-      {% if c.setup_invoice %}<div class="small">Onboarding fee: invoice <a href="/billing/invoice/{{ c.setup_invoice.pk }}/">{{ c.setup_invoice.number }}</a> · {{ c.setup_invoice.total|dollars }} · {{ c.setup_invoice.status }}</div>{% endif %}
-      {% if can_bill and bill_todo %}<form method="post" action="/billing/contract/{{ c.pk }}/billing/">{% csrf_token %}<button class="btn primary small">Create recurring billing</button></form>
-        <p class="small muted" style="margin:0">Makes the monthly recurring invoice ({{ c.monthly_rate|dollars }}, billed on the 1st){% if c.setup_fee %} and a draft invoice for the {{ c.setup_fee|dollars }} onboarding fee{% endif %}. The first partial month isn't prorated — add that by hand if you charge it.</p>
-      {% elif not c.recurring and not c.setup_invoice %}<p class="small muted" style="margin:0">{% if c.status == "Active" %}Nothing to bill on this contract.{% else %}Once the client signs, you can create the recurring invoice from here with one click.{% endif %}</p>{% endif %}
+      {% if c.setup_invoice %}<div class="small">{% if c.type == "One-time" %}Invoice for the job{% else %}First invoice{% endif %}: <a href="/billing/invoice/{{ c.setup_invoice.pk }}/">{{ c.setup_invoice.number }}</a> · {{ c.setup_invoice.total|dollars }} · {{ c.setup_invoice.status }}</div>{% endif %}
+      {% if setup_steps %}
+        <div class="small muted">{% if can_bill %}One click will:{% else %}Once the client signs, one click will:{% endif %}</div>
+        <ul class="small" style="margin:0;padding-left:18px">{% for x in setup_steps %}<li>{{ x }}</li>{% endfor %}</ul>
+        {% if can_bill %}<form method="post" action="/billing/contract/{{ c.pk }}/billing/" class="stack" style="gap:8px">{% csrf_token %}
+          {% if first_part %}<label class="check small"><input type="checkbox" name="prorate" value="1"><span>Also bill the rest of this month: {{ first_part.amount|dollars }} for {{ first_part.days }} of {{ first_part.of }} days, added to the draft invoice</span></label>{% endif %}
+          <button class="btn primary small">Set up billing &amp; account</button></form>
+        <p class="small muted" style="margin:0">Invoices are made as drafts, so nothing goes to the client until you send it.</p>{% endif %}
+      {% elif c.status == "Active" %}<p class="small" style="margin:0;color:var(--good)">✓ Billing and the client's account are set up for this contract.</p>
+      {% else %}<p class="small muted" style="margin:0">Nothing to set up for this contract.</p>{% endif %}
     </section>{% endif %}
     {% if schedules %}<section class="card pad stack" style="gap:6px"><h2>Contracts under this MSA</h2>{% for s in schedules %}<a href="/billing/contract/{{ s.pk }}/">{{ s.name }}</a><span class="small muted">{{ s.status }}{% if s.monthly_rate %} · {{ s.monthly_rate|dollars }}/mo{% endif %}</span>{% endfor %}</section>{% endif %}
     <section class="card pad stack" style="gap:6px"><h2>How signing works</h2>
