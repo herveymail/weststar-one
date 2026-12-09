@@ -6,7 +6,7 @@
 <tr><td align="center">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
     <tr><td style="padding:4px 4px 16px;">
-      {% if logo_abs %}<img src="{{ logo_abs }}" alt="{{ company }}" style="max-height:44px;max-width:220px;display:block;border:0;">{% else %}<span style="font-size:20px;font-weight:700;color:{{ brand_color }};">{{ company }}</span>{% endif %}
+      {% if logo_abs and logo_light %}<span style="display:inline-block;background:#0b2a3f;border-radius:6px;padding:12px 16px;"><img src="{{ logo_abs }}" alt="{{ company }}" style="max-height:38px;max-width:200px;display:block;border:0;"></span>{% elif logo_abs %}<img src="{{ logo_abs }}" alt="{{ company }}" style="max-height:44px;max-width:220px;display:block;border:0;">{% else %}<span style="font-size:20px;font-weight:700;color:{{ brand_color }};">{{ company }}</span>{% endif %}
     </td></tr>
     <tr><td style="background:#FFFFFF;border-radius:12px;border-top:4px solid {{ brand_color }};padding:28px 28px 24px;box-shadow:0 1px 3px rgba(16,24,40,.08);">
       {% if meta %}<div style="font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#667085;margin:0 0 14px;">{{ meta }}</div>{% endif %}

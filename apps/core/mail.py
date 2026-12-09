@@ -269,10 +269,11 @@ CTA = {  # button on the branded HTML version
 def brand() -> dict:
     from django.conf import settings
 
-    from .branding import logo_url
+    from .branding import logo_is_light, logo_url
     logo = logo_url()
     site = Setting.get("company.website", "")
     return {"brand_color": Setting.get("brand.color", "") or "#0A4B85",
+            "logo_light": logo_is_light(),
             "logo_abs": (settings.APP_URL + logo) if logo and not Setting.get("brand.logo", "").endswith(".svg") else "",
             "company_tagline": Setting.get("company.tagline", ""), "company_address": " ".join(Setting.get("company.address", "").split()),
             "company_phone": Setting.get("company.phone", ""), "company_website": site,
