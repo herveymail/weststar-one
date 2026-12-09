@@ -70,9 +70,17 @@
 {% elif tab == "Files" %}
 <div hx-get="/files/client/{{ c.pk }}/" hx-trigger="load" hx-swap="outerHTML"><div class="empty">Loading…</div></div>
 {% elif slug %}
+{% if tab == "Invoices" and account %}
+<section class="card pad acct-sum">
+  <div><div class="label">Invoiced (all time)</div><b>{{ account.invoiced|dollars }}</b><span class="small muted">{{ account.invoice_count }} invoice{{ account.invoice_count|pluralize }}</span></div>
+  <div><div class="label">Paid</div><b>{{ account.paid|dollars }}</b><span class="small muted">{{ account.payment_count }} payment{{ account.payment_count|pluralize }}</span></div>
+  <div><div class="label">Balance owed</div><b{% if account.balance > 0 %} class="warn-text"{% endif %}>{{ account.balance|dollars }}</b><span class="small muted">{% if account.balance < 0 %}credit on account{% else %}invoiced minus paid{% endif %}</span></div>
+  <div><div class="label">Past due</div><b{% if account.overdue > 0 %} class="bad-text"{% endif %}>{{ account.overdue|dollars }}</b><span class="small muted">of the balance</span></div>
+  <div class="acct-acts"><a class="btn primary" href="/billing/statement/{{ c.pk }}/">Full statement</a><a class="btn" href="/billing/ar/statement/{{ c.pk }}/">What's owed</a></div>
+</section>{% endif %}
 {% if tab == "Invoices" and open_invoices is not None %}{% include "billing/_autopay_box.html" %}{% endif %}
 <div hx-get="?tab={{ tab|urlencode }}" hx-trigger="load" hx-swap="innerHTML" class="stack"><div class="empty">Loading…</div></div>
-{% if tab == "Invoices" and balance is not None %}<p class="muted">Open balance: <b style="color:var(--text)">{{ balance|dollars }}</b>.</p>{% endif %}
+
 {% else %}
 <div class="later"><b style="display:block;color:var(--text);font-size:15px;margin-bottom:4px">{{ c.name }} · {{ tab }}</b>This part is planned for a later round. Everything else on this page works.</div>
 {% endif %}

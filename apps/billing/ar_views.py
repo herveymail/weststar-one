@@ -104,3 +104,64 @@ def statement(request, client_id):
             messages.error(request, "The email couldn't be sent. Check Settings › Email sending.")
     return render(request, "billing/statement.html", {**ctx, "to": ", ".join(_billing_people(client)), "can_edit": can(request.user, "billing", "edit"),
                                                       "app_url": settings.APP_URL, "mail_ok": mail.configured()})
+
+
+def _account_ctx(request, client, for_pdf=False) -> dict:
+    from . import ledger
+    from .documents import _logo_light, _logo_src
+    start, end, preset = ledger.period(request.GET)
+    name = Setting.get("company.name", "") or "Weststar MSP"
+    co = {"name": name, "address": [x.strip() for x in (Setting.get("company.address", "") or "").splitlines() if x.strip()],
+          "phone": Setting.get("company.phone", ""), "email": Setting.get("company.email", "") or Setting.get("email.support_address", "")}
+    town = ", ".join(x for x in (client.city, " ".join(x for x in (client.state, client.zip) if x)) if x)
+    return {**ledger.ledger(client, start, end), "summary": ledger.summary(client), "client": client, "preset": preset, "presets": ledger.PRESETS,
+            "company": name, "co": co, "client_lines": [x for x in (client.address, town) if x], "today": timezone.localdate(), "for_pdf": for_pdf,
+            "logo_src": _logo_src(for_pdf), "logo_light": _logo_light(), "accent": Setting.get("brand.color", "") or "#0A4B85",
+            "qs": request.GET.urlencode()}
+
+
+def _account_pdf(ctx) -> bytes:
+    import logging
+
+    from django.template.loader import render_to_string
+    for name in ("fontTools", "weasyprint"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+    from weasyprint import HTML
+    from weasyprint.urls import URLFetcher
+    fetcher = URLFetcher(allowed_protocols={"data"}, allow_redirects=False)  # everything is inline; never touch the network or disk
+    return HTML(string=render_to_string("billing/account_statement_pdf.html", ctx), base_url=None, url_fetcher=fetcher).write_pdf()
+
+
+@login_required
+def account_statement(request, client_id):
+    """The client's full account: every invoice and payment for a period with a running balance. View, PDF, or email it (PDF attached)."""
+    from django.http import HttpResponse
+
+    from .payments import _billing_people
+    if not can(request.user, "billing", "view"):
+        raise PermissionDenied
+    client = get_object_or_404(Client, pk=client_id)
+    if request.GET.get("pdf"):
+        ctx = _account_ctx(request, client, for_pdf=True)
+        r = HttpResponse(_account_pdf(ctx), content_type="application/pdf")
+        r["Content-Disposition"] = f'attachment; filename="Statement - {"".join(ch for ch in client.name if ch.isalnum() or ch in " -&")[:60]} - {ctx["end"]:%Y-%m-%d}.pdf"'
+        return r
+    ctx = _account_ctx(request, client)
+    if request.method == "POST":
+        if not can(request.user, "billing", "edit"):
+            raise PermissionDenied
+        to = [a.strip() for a in request.POST.get("to", "").replace(";", ",").split(",") if "@" in a]
+        if not to:
+            messages.error(request, "Add an email address.")
+        else:
+            msg = request.POST.get("message", "").strip()[:5000] or "Attached is a statement of your account showing your invoices, payments and balance."
+            pdf = _account_pdf(_account_ctx(request, client, for_pdf=True))
+            ok = mail.send(to, f"Account statement — {ctx['company']}", "email/account_statement",
+                           {**ctx, "message": msg, "sender": request.user.name, "meta": f"Statement · {client.name}"},
+                           attachments=[(f"Statement {ctx['end']:%Y-%m-%d}.pdf", pdf, "application/pdf")])
+            if ok:
+                audit(request, "send", "client", client.pk, f"Emailed full account statement (balance {ctx['closing']}) to {', '.join(to)}", area="billing")
+                messages.success(request, f"Statement sent to {', '.join(to)}.")
+                return redirect(request.get_full_path())
+            messages.error(request, "The email couldn't be sent. Check Settings › Email sending.")
+    return render(request, "billing/account_statement.html", {**ctx, "to": ", ".join(_billing_people(client)), "can_edit": can(request.user, "billing", "edit"), "mail_ok": mail.configured()})

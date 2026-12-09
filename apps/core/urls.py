@@ -111,6 +111,7 @@ urlpatterns = [
     path("billing/invoice/<int:pk>/delete/", ready_views.invoice_delete, name="invoice_delete"),
     path("billing/ar/", ar_views.ar_page, name="receivables"),
     path("billing/ar/statement/<int:client_id>/", ar_views.statement, name="statement"),
+    path("billing/statement/<int:client_id>/", ar_views.account_statement, name="account_statement"),
     path("billing/contract/build/", cbv.build, name="contract_build"),
     path("billing/contract/<int:pk>/build/", cbv.build, name="contract_rebuild"),
     path("billing/contract/<int:pk>/", cbv.page, name="contract_page"),

@@ -1,0 +1,9 @@
+{% load ws %}<table class="grid ledger"><thead><tr><th>Date</th><th>Type</th><th>Number</th><th>Details</th><th class="num">Charges</th><th class="num">Payments</th><th class="num">Balance</th></tr></thead>
+<tbody>
+  {% if start %}<tr><td>{{ start|date:"M j, Y" }}</td><td colspan="5"><b>Balance brought forward</b></td><td class="num"><b>{{ opening|dollars }}</b></td></tr>{% endif %}
+  {% for r in rows %}<tr class="{% if r.kind == 'Payment' %}pay{% endif %}"><td>{{ r.date|date:"M j, Y" }}</td><td>{{ r.kind }}</td>
+    <td>{% if for_pdf %}{{ r.ref }}{% else %}<a href="{{ r.url }}">{{ r.ref }}</a>{% endif %}</td><td class="d">{{ r.detail }}</td>
+    <td class="num">{% if r.charge is not None %}{{ r.charge|dollars }}{% endif %}</td><td class="num cr">{% if r.credit is not None %}{{ r.credit|dollars }}{% endif %}</td><td class="num">{{ r.balance|dollars }}</td></tr>
+  {% empty %}<tr><td colspan="7" class="muted">No invoices or payments in this period.</td></tr>{% endfor %}
+</tbody>
+<tfoot><tr><td colspan="4">Totals for the period</td><td class="num">{{ charges|dollars }}</td><td class="num">{{ credits|dollars }}</td><td class="num">{{ closing|dollars }}</td></tr></tfoot></table>

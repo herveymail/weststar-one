@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% load ws %}
+{% block title %}Statement · {{ client.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="doc-bar no-print"><a href="/clients/{{ client.pk }}/?tab=Invoices" class="link-btn">{% icon "back" 16 %}{{ client.name }}</a><h1>Account statement</h1>
+  <span class="spacer"></span>
+  <a class="btn" href="/billing/ar/statement/{{ client.pk }}/">What's owed</a>
+  <a class="btn" href="?{{ qs }}{% if qs %}&amp;{% endif %}pdf=1">{% icon "download" 16 %}PDF</a>
+  <button class="btn" data-print>{% icon "print" 16 %}Print</button></div>
+<form method="get" class="card pad stmt-range no-print" style="margin-bottom:14px">
+  {% for k, label in presets %}<a class="btn small{% if preset == k %} primary{% endif %}" href="?range={{ k }}">{{ label }}</a>{% endfor %}
+  <span class="spacer"></span>
+  <div class="field" style="margin:0"><label for="sf">From</label><input id="sf" type="date" name="from" class="input" value="{% if not preset %}{{ start|date:'Y-m-d' }}{% endif %}"></div>
+  <div class="field" style="margin:0"><label for="st">To</label><input id="st" type="date" name="to" class="input" value="{% if not preset %}{{ end|date:'Y-m-d' }}{% endif %}"></div>
+  <button class="btn">Show</button>
+</form>
+<div class="send-layout">
+<section class="card pad stack statement">
+  <div class="row"><div class="grow"><h2 style="margin:0">{{ company }}</h2><div class="muted small">Statement of account</div></div>
+    <div style="text-align:right"><b>{{ client.name }}</b>
+      <div class="small muted">{% if start %}{{ start|date:"M j, Y" }} – {% else %}Through {% endif %}{{ end|date:"M j, Y" }}</div></div></div>
+  <div class="acct-sum" style="margin:0">
+    <div><div class="label">{% if start %}Brought forward{% else %}Opening{% endif %}</div><b>{{ opening|dollars }}</b></div>
+    <div><div class="label">Invoiced</div><b>{{ charges|dollars }}</b></div>
+    <div><div class="label">Payments</div><b>{{ credits|dollars }}</b></div>
+    <div><div class="label">Balance owed</div><b{% if closing > 0 %} class="warn-text"{% endif %}>{{ closing|dollars }}</b></div>
+  </div>
+  <div style="overflow-x:auto">{% include "billing/_account_ledger.html" %}</div>
+  <p class="small muted" style="margin:0">Draft and voided invoices are left out. Only payments that went through are counted. All time: {{ summary.invoiced|dollars }} invoiced, {{ summary.paid|dollars }} paid{% if summary.overdue > 0 %}, {{ summary.overdue|dollars }} past due{% endif %}.</p>
+</section>
+{% if can_edit %}
+<form method="post" class="card pad stack send-form no-print">{% csrf_token %}
+  <h3 style="margin:0">Email this statement</h3>
+  <div class="field"><label for="to">To</label><input id="to" name="to" class="input" value="{{ to }}"></div>
+  <div class="field"><label for="msg">Message</label><textarea id="msg" name="message" class="textarea" rows="4">Attached is a statement of your account showing your invoices, payments and balance.</textarea></div>
+  <p class="small muted" style="margin:0">The statement for the dates shown is attached as a PDF.</p>
+  <button class="btn primary"{% if not mail_ok %} disabled{% endif %}>{% icon "send" 16 %}Send statement</button>
+</form>{% endif %}
+</div>
+{% endblock %}

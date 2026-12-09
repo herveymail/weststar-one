@@ -1,0 +1,13 @@
+{% autoescape off %}{{ message }}
+
+Statement for {{ client.name }}: {% if start %}{{ start|date:"M j, Y" }} to {% else %}through {% endif %}{{ end|date:"M j, Y" }}
+
+Invoiced: ${{ charges|floatformat:2 }}
+Payments: ${{ credits|floatformat:2 }}
+Balance owed as of {{ end|date:"M j, Y" }}: ${{ closing|floatformat:2 }}
+
+The full statement is attached as a PDF.
+
+— {{ sender }}
+{{ company }}
+{% endautoescape %}

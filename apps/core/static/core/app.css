@@ -436,3 +436,15 @@ html.ws-busy, html.ws-busy * { cursor: progress; }
 .pick-list label { display: flex; gap: 8px; align-items: center; font-weight: 400; cursor: pointer; }
 .field-label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .search[hidden] { display: none; }
+
+/* Client › Invoices: the account in four numbers, and the full statement */
+.acct-sum { display: flex; flex-wrap: wrap; gap: 14px 34px; align-items: center; margin-bottom: 14px; }
+.acct-sum > div:not(.acct-acts) { display: flex; flex-direction: column; min-width: 120px; }
+.acct-sum b { font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.acct-acts { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.warn-text { color: var(--high, #b36b00); } .bad-text { color: var(--crit, #c52f2f); }
+.ledger td, .ledger th { white-space: nowrap; } .ledger td.d { white-space: normal; }
+.ledger .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ledger tr.pay td { color: var(--muted); } .ledger tr.pay td.num.cr { color: var(--good, #12805c); }
+.ledger tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+.stmt-range { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }

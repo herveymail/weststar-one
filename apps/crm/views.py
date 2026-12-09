@@ -53,6 +53,8 @@ def client_detail(request, pk):
         ctx.update(open_invoices=Invoice.objects.filter(client=client, archived_at__isnull=True, status__in=["Sent", "Viewed", "Partial", "Overdue"]).order_by("due_date"),
                    stripe_ok=stripe_api.configured(), can_billing_edit=can(request.user, "billing", "edit"), billing_to=", ".join(_billing_people(client)),
                    recent_payments=client.payments.filter(archived_at__isnull=True).select_related("invoice")[:5])
+        from apps.billing import ledger
+        ctx["account"] = ledger.summary(client)
     if tab == "Overview":
         from .account_views import account_contacts_summary
         ctx.update(account_contacts_summary(client))
