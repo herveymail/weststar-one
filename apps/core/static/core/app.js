@@ -10,10 +10,23 @@
     if (e.key === 'Escape') { closeModal(); closeFly(); $('#jump-results') && ($('#jump-results').innerHTML = ''); hide('#user-pop', '#user-btn'); hide('#new-pop', '#new-btn'); }
   });
 
-  function closeModal() { const m = $('#modal'); if (m) m.innerHTML = ''; }
+  // A window with a form in it only closes from its own Cancel / X / Save buttons: a stray click on the dimmed
+  // background (or Escape after typing) must never throw away what someone has filled in.
+  let modalDirty = false;
+  const modalHasForm = () => !!$('#modal form :is(input:not([type=hidden]), select, textarea)');
+  ['input', 'change'].forEach((ev) => document.addEventListener(ev, (e) => { if (e.target.closest && e.target.closest('#modal')) modalDirty = true; }, true));
+  document.body.addEventListener('htmx:afterSwap', (e) => { if (e.detail.target.id === 'modal') modalDirty = false; });
+  function closeModal(force) {
+    const m = $('#modal'); if (!m) return;
+    if (!force && modalHasForm()) {            // outside click / Escape on a form
+      if (modalDirty || force === false) { const d = m.querySelector('.dialog, .drawer, form'); if (d) { d.classList.remove('nudge'); void d.offsetWidth; d.classList.add('nudge'); } return; }
+    }
+    m.innerHTML = ''; modalDirty = false;
+  }
   document.addEventListener('click', (e) => {
     const t = e.target;
-    if (t.closest('[data-close]') || (t.classList && t.classList.contains('shade'))) { e.preventDefault(); closeModal(); }
+    if (t.closest('[data-close]')) { e.preventDefault(); closeModal(true); }
+    else if (t.classList && t.classList.contains('shade')) { e.preventDefault(); closeModal(false); }
     if (!t.closest('#jump-box')) { const r = $('#jump-results'); if (r) r.innerHTML = ''; }
     if (!t.closest('#user-pop') && !t.closest('#user-btn')) hide('#user-pop', '#user-btn');
     if (!t.closest('#new-btn') || t.closest('#new-pop')) { if (!t.closest('#new-btn')) hide('#new-pop', '#new-btn'); }

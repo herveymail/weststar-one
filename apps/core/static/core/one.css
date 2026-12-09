@@ -95,3 +95,7 @@ html[data-look="one"] {
 [data-look="one"] .kpis .kpi-v { order: 1; font-size: 28px; color: #fff; }
 [data-look="one"] .kpis .kpi small, [data-look="one"] .kpis .kpi small.bad, [data-look="one"] .kpis .kpi small.good, [data-look="one"] .kpis .kpi small.muted { order: 3; color: rgba(255, 255, 255, .82); }
 [data-look="one"] a.kpi:hover { filter: brightness(1.15); }
+
+/* A form window that was clicked outside of stays open and gives a small shake, so it's clear the click was seen. */
+@keyframes nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.nudge { animation: nudge .18s ease-in-out 2; }
