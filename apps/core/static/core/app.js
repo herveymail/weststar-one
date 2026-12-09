@@ -7,7 +7,7 @@
   // Ctrl/Cmd+K focuses the search; Escape closes pop-ups and the drawer.
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#jump')?.focus(); }
-    if (e.key === 'Escape') { closeModal(); closeFly(); $('#jump-results') && ($('#jump-results').innerHTML = ''); hide('#user-pop', '#user-btn'); hide('#new-pop', '#new-btn'); }
+    if (e.key === 'Escape') { $$('details.pick[open]').forEach((d) => (d.open = false)); closeModal(); closeFly(); $('#jump-results') && ($('#jump-results').innerHTML = ''); hide('#user-pop', '#user-btn'); hide('#new-pop', '#new-btn'); }
   });
 
   // A window with a form in it only closes from its own Cancel / X / Save buttons: a stray click on the dimmed
@@ -253,9 +253,9 @@
       $$('[data-pbody]', p).forEach((b) => (b.hidden = b.dataset.pbody !== tab.dataset.ptab));
     }
     if (e.target.closest('[data-cc-toggle]')) { const r = e.target.closest('form').querySelector('[data-cc-row-panel]'); r.classList.toggle('show'); if (r.classList.contains('show')) $('input', r).focus(); }
-    $$('details.tkg-pop[open]').forEach((d) => {
+    $$('details.tkg-pop[open], details.pick[open]').forEach((d) => {
       const inside = d.contains(e.target);
-      if (!inside || (e.target.closest('.tkg-menu button, .tkg-menu a'))) d.open = false;
+      if (!inside || (e.target.closest('.tkg-menu button, .tkg-menu a, .pick-menu button'))) d.open = false;
     });
   });
 

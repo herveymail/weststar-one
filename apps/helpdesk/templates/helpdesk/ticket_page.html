@@ -102,7 +102,13 @@
         <label class="f">Status<select name="status" class="select">{% for s in statuses %}<option{% if s == t.status %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
         <label class="f">Priority<select name="priority" class="select">{% for p in priorities %}<option{% if p == t.priority %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
         <label class="f">Assigned<select name="assigned_to" class="select"><option value="">Unassigned</option>{% for u in users %}<option value="{{ u.pk }}"{% if u.pk == t.assigned_to_id %} selected{% endif %}>{{ u.name }}</option>{% endfor %}</select></label>
-        <label class="f">Category<select name="category" class="select"><option value="">—</option>{% for c in categories %}<option{% if c == t.category %} selected{% endif %}>{{ c }}</option>{% endfor %}{% if t.category and t.category not in categories %}<option selected>{{ t.category }}</option>{% endif %}</select></label>
+        <div class="f pick-row"><span>Category</span>
+          <details class="pick"><summary class="select" aria-label="Category">{{ t.category|default:"—" }}</summary>
+            <div class="pick-menu" role="listbox">
+              <button type="button" name="category" value="" hx-post="/tickets/{{ t.pk }}/update/" hx-swap="none"{% if not t.category %} class="cur"{% endif %}>—</button>
+              {% for c in categories %}<button type="button" name="category" value="{{ c }}" hx-post="/tickets/{{ t.pk }}/update/" hx-swap="none"{% if c == t.category %} class="cur"{% endif %}>{{ c }}</button>{% endfor %}
+              {% if t.category and t.category not in categories %}<button type="button" class="cur">{{ t.category }}</button>{% endif %}
+            </div></details></div>
         <input type="hidden" name="billable" value="0"><label class="check"><input type="checkbox" name="billable" value="1"{% if t.billable %} checked{% endif %}> Billable</label>
       </form>
       {% if t.assigned_to_id != user.pk %}<button class="link-btn small" hx-post="/tickets/{{ t.pk }}/update/" hx-vals='{"assigned_to":"me"}' hx-swap="none">Assign to me</button>{% endif %}
