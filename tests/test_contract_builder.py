@@ -417,17 +417,17 @@ def test_one_time_nda_and_contractor_agreements(client):
     assert n.term_months == 36 and "## Mutual Non-Disclosure Agreement" in n.terms and "last 3 years (36 months) from the effective date" in n.terms
     assert "discussing and carrying out IT services" in n.terms and "{" not in n.terms
 
-    # contractor: no taking our clients, 36 months at most, stepping down if a court trims it
-    r = _post(client, client=tech, kind="Contractor", term_months=48)
-    assert r.status_code == 422 and "36 months (3 years)" in r.content.decode()
-    assert _post(client, client=tech, kind="Contractor", term_months=36, overage_rate="45", notice_days=14).status_code == 302
+    # contractor: no taking our clients, 24 months at most, stepping down if a court trims it
+    r = _post(client, client=tech, kind="Contractor", term_months=36)
+    assert r.status_code == 422 and "24 months (2 years)" in r.content.decode()
+    assert _post(client, client=tech, kind="Contractor", overage_rate="45", notice_days=14).status_code == 302
     k = Contract.objects.get(type="Contractor")
-    for bit in ("## Independent Contractor Agreement", 'Pat Tech LLC (the "Contractor")', "## 6. No taking Company Clients", "for 3 years (36 months) after it ends",
-                "the period is 2 years (24 months) or, if that is still too long, 1 year (12 months)", "$45 per hour", "14 days' written notice", "State of Texas"):
+    for bit in ("## Independent Contractor Agreement", 'Pat Tech LLC (the "Contractor")', "## 6. No taking Company Clients", "for 2 years (24 months) after it ends",
+                "the period is 1 year (12 months) or, if that is still too long, 6 months", "$45 per hour", "14 days' written notice", "State of Texas"):
         assert bit in k.terms, bit
     assert "{" not in k.terms
     page = client.get(f"/billing/contract/{k.pk}/").content.decode()
-    assert "No taking our clients" in page and "3 years after it ends" in page and ">Contractor<" in page
+    assert "No taking our clients" in page and "2 years after it ends" in page and ">Contractor<" in page
     assert client.get(f"/billing/contract/{k.pk}/pdf/").status_code == 200
     # a contractor is not a client we bill
     from apps.billing.insights import billing_check

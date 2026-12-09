@@ -271,7 +271,7 @@ def nda_text(c) -> str:
 
 def contractor_text(c) -> str:
     v = base_values(c)
-    months = min(c.term_months or 36, 36)
+    months = min(c.term_months or 24, 24)
     steps = [m for m in (24, 12, 6) if m < months][:2]
     pr = [f"- The Company pays the Contractor {_money(c.overage_rate)} per hour for approved time worked."] if c.overage_rate else \
          ["- The Company pays the Contractor the rate agreed in writing for each assignment."]

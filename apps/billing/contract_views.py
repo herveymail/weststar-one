@@ -85,9 +85,9 @@ class BuildForm(forms.ModelForm):
                 self.add_error("extra_charges", f"Couldn't read the amount on: “{bad[0][:60]}”. Write what it is, a colon, then the amount — e.g. Network switch: 240")
         if kind in ("NDA", "Contractor"):
             m = d.get("term_months")
-            if kind == "Contractor" and m and m > 36:
-                self.add_error("term_months", "The longest this can be is 36 months (3 years).")
-            d["term_months"] = m or 36
+            if kind == "Contractor" and m and m > 24:
+                self.add_error("term_months", "The longest this can be is 24 months (2 years).")
+            d["term_months"] = m or (24 if kind == "Contractor" else 36)
             d["auto_renew"] = False
         if d.get("msa") and d.get("include_msa"):
             d["include_msa"] = False   # already under a signed MSA: don't attach the terms a second time
@@ -103,7 +103,7 @@ def _defaults(request, client=None) -> dict:
     msa = Contract.objects.filter(client=client, type="MSA", status="Active", archived_at__isnull=True).first() if client else None
     kind = request.GET.get("kind")
     if kind in ("NDA", "Contractor"):
-        return {"kind": kind, "client": client.pk if client else None, "term_months": 36, "notice_days": 14 if kind == "Contractor" else 30,
+        return {"kind": kind, "client": client.pk if client else None, "term_months": 24 if kind == "Contractor" else 36, "notice_days": 14 if kind == "Contractor" else 30,
                 "our_signer": request.user.name, "our_title": getattr(request.user, "title", "") or "", "include_msa": False}
     return {"kind": "Managed", "client": client.pk if client else None, "term_months": int(Setting.get("billing.contract_months", "") or 12), "auto_renew": Setting.get("billing.contract_auto_renew", "true") != "false",
             "notice_days": 30, "services": T.SERVICE_DEFAULTS, "overage_rate": (client.hourly_rate if client and client.hourly_rate else dec("billing.hourly_rate")),
@@ -194,7 +194,7 @@ def _summary(c) -> list:
     def hours(v):
         return f"{float(v):g}"
     if c.type in ("NDA", "Contractor") and c.built:
-        m = min(c.term_months or 36, 36) if c.type == "Contractor" else (c.term_months or 36)
+        m = min(c.term_months or 24, 24) if c.type == "Contractor" else (c.term_months or 36)
         span = f"{m // 12} year{'s' if m != 12 else ''}" if m % 12 == 0 else f"{m} months"
         out = [("Starts", f"{c.start_date:%B %-d, %Y}" if c.start_date else "On signing")]
         if c.type == "NDA":
