@@ -232,3 +232,17 @@ def test_clients_already_in_staffshield_are_matched_and_linked(client, connected
     n = len(connected.clients)
     ss.add(dup)
     assert len(connected.clients) == n and StaffShieldLink.objects.get(client=dup).ss_client_id == 9
+
+
+def test_sure_matches_link_themselves_and_close_names_wait(connected):
+    a = Client.objects.create(name="Sunrise Dental Group")
+    b = Client.objects.create(name="Desert Valley Law Firm")
+    connected.clients["_20"] = {"id": 20, "name": "Sunrise Dental Group LLC", "status": "active", "external_ref": None}
+    connected.clients["_21"] = {"id": 21, "name": "Desert Valley Law", "status": "active", "external_ref": None}
+    rows = {r["ss"]["id"]: r for r in ss.suggest()}
+    assert rows[20]["sure"] and rows[20]["match"].pk == a.pk
+    assert not rows[21]["sure"] and rows[21]["match"].pk == b.pk and "similar" in rows[21]["why"]
+    out = jobs.staffshield_sync()
+    assert out["linked"] == 1
+    assert connected.clients[f"wone:{a.pk}"]["name"] == "Sunrise Dental Group"     # Weststar ONE's name sent over
+    assert not StaffShieldLink.objects.filter(client=b).exists()                     # close name waits for a person

@@ -36,11 +36,9 @@
 </div>
 <h2 style="margin-top:22px" id="match">Clients that were already in StaffShield</h2>
 {% if match_error %}<div class="banner warn">{{ match_error }}</div>
-{% elif match_rows is None %}<p class="small muted" style="margin-top:0">Clients set up in StaffShield before it was connected aren't billed or synced until they're linked to a client here. Their training and certificates are kept.</p>
-<p><a class="btn small" href="?match=1#match">Find them</a></p>
-{% elif not match_rows %}<p class="small muted" style="margin-top:0">Every StaffShield client is linked. Nothing to do.</p>
+{% elif not match_rows %}<p class="small muted" style="margin-top:0">Every StaffShield client is linked to a client here. Nothing to do.</p>
 {% else %}
-<p class="small muted" style="margin-top:0">Ticked rows have a likely match. Change the client where it's wrong, untick anything that isn't a Weststar ONE client, then click <b>Link</b>. Linking keeps all their training; Weststar ONE's name and contact replace StaffShield's, and seats are billed from now on.</p>
+<p class="small muted" style="margin-top:0">Sure matches (the old app's link, the same name, or the email domain) are linked automatically every hour and when you click <b>Sync now</b>. These still need you: pick the client for each one you recognise, untick anything that isn't a Weststar ONE client, then click <b>Link</b>. Linking keeps all their training; Weststar ONE's name and contact replace StaffShield's, and seats are billed from now on.</p>
 <form method="post">{% csrf_token %}<input type="hidden" name="action" value="link">
 <section class="card table-card"><table class="grid">
 <thead><tr><th></th><th>In StaffShield</th><th>Trainees</th><th>Is this client here</th><th>Why</th></tr></thead>

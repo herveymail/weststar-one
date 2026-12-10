@@ -35,7 +35,11 @@ def settings_page(request):
                 name = ss.test(c)
                 ss.save_connection(c, request.user)
                 audit(request, "staffshield_connected", "settings", "staffshield", c["url"], area="admin")
-                messages.success(request, f"Connected to StaffShield{f' ({name})' if name else ''}. Below: clients that were already in StaffShield, matched to clients here. Check them and click Link.")
+                r = ss.auto_link(request.user)
+                messages.success(request, f"Connected to StaffShield{f' ({name})' if name else ''}."
+                                 + (f" Linked {len(r['linked'])} client(s) that were already there and sent their names over." if r["linked"] else ""))
+                for p in r["problems"][:5]:
+                    messages.error(request, p)
                 return redirect("/settings/staffshield/?match=1#match")
             elif act == "billing":
                 raw = request.POST.get("seat_price", "").strip().lstrip("$") or "0"
@@ -55,7 +59,10 @@ def settings_page(request):
                 StaffShieldLink.objects.update(dirty=True)
                 Setting.put("staffshield.last_sync", "")
                 r = ss.sync()
-                messages.success(request, f"Synced: {r.get('pushed', 0)} client(s) sent, totals refreshed for {r.get('totals') or 0}.")
+                messages.success(request, f"Synced: {r.get('linked', 0)} client(s) already in StaffShield linked, {r.get('pushed', 0)} sent, totals refreshed for {r.get('totals') or 0}.")
+                if Setting.get("staffshield.last_error", ""):
+                    messages.error(request, Setting.get("staffshield.last_error", ""))
+                return redirect("/settings/staffshield/?match=1#match")
             elif act == "link":
                 done, problems = 0, []
                 ids = [k[5:] for k in request.POST if k.startswith("pick_") and request.POST.get(k) == "on"]
@@ -87,7 +94,7 @@ def settings_page(request):
         return redirect("/settings/staffshield/")
     c = ss.cfg()
     match_rows, match_error = None, ""
-    if request.GET.get("match") and ss.configured():
+    if ss.configured():
         try:
             match_rows = ss.suggest()
         except ss.StaffShieldError as e:

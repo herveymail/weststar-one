@@ -186,13 +186,32 @@ def _norm(name: str) -> str:
     return " ".join(words)
 
 
+def _similar(a: str, b: str) -> float:
+    """0..1: how alike two normalized names are (word overlap and spelling)."""
+    from difflib import SequenceMatcher
+    if not a or not b:
+        return 0.0
+    wa, wb = set(a.split()), set(b.split())
+    overlap = len(wa & wb) / max(1, min(len(wa), len(wb)))      # "sunrise dental" vs "sunrise dental group" = 1.0
+    return max(SequenceMatcher(None, a, b).ratio(), overlap * 0.95 if len(wa & wb) >= 1 and min(len(wa), len(wb)) >= 1 else 0)
+
+
+SURE = ("linked in the old app", "same name", "contact email domain")
+
+
 def suggest(one_client_list=None, remote=None) -> list[dict]:
     """StaffShield clients not linked yet, each with the Weststar ONE client it most likely is:
-    1) the old app's link (external_ref "MF-<old client id>" = this app's legacy_id), 2) the same name,
-    3) the contact email's domain in the client's email domains."""
+    1) the old app's link (external_ref "MF-<old client id>" = this app's legacy_id), 2) the same name (ignoring
+    LLC/Inc/Co. and punctuation), 3) the contact email's domain in the client's email domains, 4) a close name
+    (e.g. "Sunrise Dental" vs "Sunrise Dental Group") — those last ones are shown for a person to check."""
     from apps.crm.models import Client
+
+    from .models import StaffShieldLink
     remote = remote_clients() if remote is None else remote
-    clients = list(one_client_list if one_client_list is not None else Client.objects.filter(archived_at__isnull=True).only("id", "name", "legacy_id", "email_domains", "email"))
+    taken = set(StaffShieldLink.objects.filter(ss_client_id__isnull=False).values_list("client_id", flat=True)) if one_client_list is None else set()
+    clients = [c for c in (one_client_list if one_client_list is not None else
+                           Client.objects.filter(archived_at__isnull=True).only("id", "name", "legacy_id", "email_domains", "email", "status"))
+               if c.pk not in taken]
     by_legacy = {c.legacy_id: c for c in clients if c.legacy_id}
     by_name = {}
     for c in clients:
@@ -201,22 +220,58 @@ def suggest(one_client_list=None, remote=None) -> list[dict]:
     for c in clients:
         for dom in [d.strip().lower().lstrip("@") for d in (c.email_domains or "").replace(";", ",").split(",") if d.strip()] + \
                    ([c.email.split("@", 1)[1].lower()] if c.email and "@" in c.email else []):
-            by_domain.setdefault(dom, c)
-    rows = []
+            if dom not in ("gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "aol.com", "icloud.com", "msn.com", "live.com"):
+                by_domain.setdefault(dom, c)
+    rows, used = [], set()
     for r in remote:
         ref = r.get("external_ref") or ""
         if ref.startswith(REF):
             continue
+        name = _norm(r.get("name", ""))
+        email = (r.get("contact_email") or "").lower()
         match, why = None, ""
         if ref.upper().startswith("MF-") and ref[3:].isdigit() and int(ref[3:]) in by_legacy:
             match, why = by_legacy[int(ref[3:])], "linked in the old app"
-        elif _norm(r.get("name", "")) in by_name:
-            match, why = by_name[_norm(r.get("name", ""))], "same name"
-        elif (r.get("contact_email") or "").count("@") == 1 and r["contact_email"].split("@")[1].lower() in by_domain:
-            match, why = by_domain[r["contact_email"].split("@")[1].lower()], "contact email domain"
-        rows.append({"ss": r, "match": match, "why": why})
-    rows.sort(key=lambda x: (x["match"] is None, (x["ss"].get("name") or "").lower()))
+        elif name and name in by_name:
+            match, why = by_name[name], "same name"
+        elif email.count("@") == 1 and email.split("@")[1] in by_domain:
+            match, why = by_domain[email.split("@")[1]], "contact email domain"
+        else:
+            best, score = None, 0.0
+            for c in clients:
+                sc = _similar(name, _norm(c.name))
+                if sc > score:
+                    best, score = c, sc
+            if best is not None and score >= 0.8:
+                match, why = best, f"similar name ({round(score * 100)}%) — check it"
+        rows.append({"ss": r, "match": match, "why": why, "sure": why in SURE})
+    # one Weststar ONE client can only take one StaffShield client: keep the surest, the rest go back to "choose"
+    rows.sort(key=lambda x: (not x["sure"], x["match"] is None))
+    for row in rows:
+        if row["match"] is not None:
+            if row["match"].pk in used:
+                row["match"], row["why"], row["sure"] = None, "another StaffShield client already matches the same client here", False
+            else:
+                used.add(row["match"].pk)
+    rows.sort(key=lambda x: (x["match"] is None, not x["sure"], (x["ss"].get("name") or "").lower()))
     return rows
+
+
+def auto_link(user=None) -> dict:
+    """Link every StaffShield client whose match is certain (old app's link, same name, or email domain) to its
+    client here, and send Weststar ONE's names over. Close-name guesses wait for a person on the settings page."""
+    linked, problems = [], []
+    for row in suggest():
+        if row["match"] is None or not row["sure"]:
+            continue
+        try:
+            link_existing(row["match"], row["ss"]["id"], user)
+            linked.append(row["match"].name)
+        except StaffShieldError as e:
+            problems.append(f"{row['ss'].get('name')}: {e}")
+    if linked:
+        pull_totals()
+    return {"linked": linked, "problems": problems}
 
 
 def link_existing(client, ss_client_id: int, user=None):
@@ -304,14 +359,16 @@ def sync() -> dict:
         stale = not last or (timezone.now() - timezone.datetime.fromisoformat(last)).total_seconds() > 3600
     except ValueError:
         stale = True
+    linked = []
     if stale:
         try:
+            linked = auto_link()["linked"]
             pulled = pull_totals()
             Setting.put("staffshield.last_error", "")
         except StaffShieldError as e:
             Setting.put("staffshield.last_error", str(e)[:300])
             errors += 1
-    return {"pushed": pushed, "totals": pulled, "errors": errors}
+    return {"pushed": pushed, "linked": len(linked), "totals": pulled, "errors": errors}
 
 
 def mark_dirty(client_id: int) -> None:
