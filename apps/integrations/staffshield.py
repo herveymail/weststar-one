@@ -165,8 +165,85 @@ def push(link) -> None:
         raise StaffShieldError(link.last_error)
 
 
+# ── clients that were already in StaffShield before the connection ──
+def remote_clients() -> list[dict]:
+    """Every client in StaffShield (active and archived), all pages."""
+    out, page = [], 1
+    while page <= 50:
+        d = api("GET", f"/clients?status=all&per_page=100&page={page}")
+        out += [r for r in d.get("data", []) if isinstance(r, dict)]
+        meta = d.get("meta") or {}
+        if page >= int(meta.get("total_pages") or 1):
+            break
+        page += 1
+    return out
+
+
+def _norm(name: str) -> str:
+    import re
+    s = re.sub(r"[^a-z0-9 ]", " ", (name or "").lower())
+    words = [w for w in s.split() if w not in ("llc", "inc", "pllc", "pc", "pa", "ltd", "co", "company", "corp", "corporation", "the", "dds", "dmd", "md", "and")]
+    return " ".join(words)
+
+
+def suggest(one_client_list=None, remote=None) -> list[dict]:
+    """StaffShield clients not linked yet, each with the Weststar ONE client it most likely is:
+    1) the old app's link (external_ref "MF-<old client id>" = this app's legacy_id), 2) the same name,
+    3) the contact email's domain in the client's email domains."""
+    from apps.crm.models import Client
+    remote = remote_clients() if remote is None else remote
+    clients = list(one_client_list if one_client_list is not None else Client.objects.filter(archived_at__isnull=True).only("id", "name", "legacy_id", "email_domains", "email"))
+    by_legacy = {c.legacy_id: c for c in clients if c.legacy_id}
+    by_name = {}
+    for c in clients:
+        by_name.setdefault(_norm(c.name), c)
+    by_domain = {}
+    for c in clients:
+        for dom in [d.strip().lower().lstrip("@") for d in (c.email_domains or "").replace(";", ",").split(",") if d.strip()] + \
+                   ([c.email.split("@", 1)[1].lower()] if c.email and "@" in c.email else []):
+            by_domain.setdefault(dom, c)
+    rows = []
+    for r in remote:
+        ref = r.get("external_ref") or ""
+        if ref.startswith(REF):
+            continue
+        match, why = None, ""
+        if ref.upper().startswith("MF-") and ref[3:].isdigit() and int(ref[3:]) in by_legacy:
+            match, why = by_legacy[int(ref[3:])], "linked in the old app"
+        elif _norm(r.get("name", "")) in by_name:
+            match, why = by_name[_norm(r.get("name", ""))], "same name"
+        elif (r.get("contact_email") or "").count("@") == 1 and r["contact_email"].split("@")[1].lower() in by_domain:
+            match, why = by_domain[r["contact_email"].split("@")[1].lower()], "contact email domain"
+        rows.append({"ss": r, "match": match, "why": why})
+    rows.sort(key=lambda x: (x["match"] is None, (x["ss"].get("name") or "").lower()))
+    return rows
+
+
+def link_existing(client, ss_client_id: int, user=None):
+    """Tie a client that's already in StaffShield to this Weststar ONE client (keeps all its training), then send
+    Weststar ONE's details over. Seats are billed from now on."""
+    from .models import StaffShieldLink
+    if StaffShieldLink.objects.filter(ss_client_id=ss_client_id).exclude(client=client).exists():
+        raise StaffShieldError("That StaffShield client is already linked to another client here.")
+    api("PATCH", f"/clients/{int(ss_client_id)}", {"external_ref": f"{REF}{client.pk}"})
+    link, _ = StaffShieldLink.objects.get_or_create(client=client)
+    link.ss_client_id, link.enabled, link.dirty = int(ss_client_id), True, True
+    if not link.added_at:
+        link.added_at, link.added_by = timezone.now(), user
+    link.save()
+    push(link)
+    return link
+
+
 def add(client, user=None):
     from .models import StaffShieldLink
+    if not StaffShieldLink.objects.filter(client=client, ss_client_id__isnull=False).exists():
+        # Already in StaffShield from before the connection (same old-app link or same name)? Use it, don't duplicate it.
+        for row in suggest([client]):
+            if row["match"] is not None:
+                link_existing(client, row["ss"]["id"], user)
+                pull_totals()
+                return StaffShieldLink.objects.get(client=client)
     link, _ = StaffShieldLink.objects.get_or_create(client=client)
     link.enabled, link.dirty = True, True
     if not link.added_at:

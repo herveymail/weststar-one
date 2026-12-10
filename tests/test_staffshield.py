@@ -34,6 +34,9 @@ class FakeStaffShield:
     def __init__(self):
         self.clients, self.calls, self.seats = {}, [], {}
 
+    def _rekey(self):
+        self.clients = {(c.get("external_ref") or f"_{c['id']}"): c for c in self.clients.values()}
+
     def __call__(self, method, url, body, headers):
         path = url.split("staffshield.test", 1)[1]
         sign_path = path.split("?", 1)[0]
@@ -43,20 +46,25 @@ class FakeStaffShield:
         assert hmac.compare_digest(headers["X-Signature"], hmac.new(b"s3cret", canon.encode(), hashlib.sha256).hexdigest())
         b = json.loads(body) if body else None
         self.calls.append((method, sign_path, b))
+        self._rekey()
         if sign_path == "/api/v1/ping":
             return 200, {"data": {"partner": "Weststar MSP"}}
+        if method == "GET" and sign_path == "/api/v1/clients":
+            return 200, {"data": list(self.clients.values()), "meta": {"page": 1, "total_pages": 1}}
         if method == "POST" and sign_path == "/api/v1/clients":
-            c = self.clients.setdefault(b["external_ref"], {"id": len(self.clients) + 100, "status": "active"})
+            c = self.clients.setdefault(b["external_ref"], {"id": max([x["id"] for x in self.clients.values()] + [99]) + 1, "status": "active"})
             c.update({k: v for k, v in b.items() if k != "status"})
             return 201, {"data": c}
         if method == "PATCH" and sign_path.startswith("/api/v1/clients/"):
             cid = int(sign_path.rsplit("/", 1)[1])
             c = next(x for x in self.clients.values() if x["id"] == cid)
             c.update(b)
+            self._rekey()
             return 200, {"data": c}
         if sign_path == "/api/v1/clients/summary":
             return 200, {"data": [{"id": c["id"], "external_ref": ref, "status": c["status"], "seats": self.seats.get(ref, 0), "learners": 4,
-                                   "completed": 3, "not_finished": 1, "next_due": "2027-01-09", "certificates_12mo": 3} for ref, c in self.clients.items()]}
+                                   "completed": 3, "not_finished": 1, "next_due": "2027-01-09", "certificates_12mo": 3}
+                                  for ref, c in self.clients.items() if ref.startswith("wone:")]}
         return 404, {"error": {"message": "nope"}}
 
 
@@ -200,3 +208,27 @@ def test_nothing_personal_is_stored(connected):
     ss.add(c)
     fields = {f.name for f in StaffShieldLink._meta.get_fields()}
     assert not fields & {"names", "emails", "learner_names", "scores"}
+
+
+def test_clients_already_in_staffshield_are_matched_and_linked(client, connected, admin):
+    old = Client.objects.create(name="Sunrise Dental Group, PLLC")
+    Client.objects.filter(pk=old.pk).update(legacy_id=1042)
+    same_name = Client.objects.create(name="Mesa Law")
+    connected.clients["MF-1042"] = {"id": 7, "name": "Sunrise Dental", "status": "active", "external_ref": "MF-1042"}
+    connected.clients["_8"] = {"id": 8, "name": "Mesa Law LLC", "status": "archived", "external_ref": None}
+    connected.clients["_9"] = {"id": 9, "name": "Someone Else", "status": "active", "external_ref": None}
+    rows = {r["ss"]["id"]: r for r in ss.suggest()}
+    assert rows[7]["match"].pk == old.pk and rows[7]["why"] == "linked in the old app"
+    assert rows[8]["match"].pk == same_name.pk and rows[9]["match"] is None
+    signed_in(client, admin)
+    page = client.get("/settings/staffshield/?match=1").content.decode()
+    assert "Someone Else" in page and "Link the ticked clients" in page
+    client.post("/settings/staffshield/", {"action": "link", "pick_7": "on", "client_7": old.pk, "pick_8": "on", "client_8": same_name.pk})
+    assert ("PATCH", "/api/v1/clients/7", {"external_ref": f"wone:{old.pk}"}) in connected.calls
+    assert StaffShieldLink.objects.get(client=old).ss_client_id == 7
+    assert StaffShieldLink.objects.get(client=same_name).enabled
+    # "Add to StaffShield" on a client that's already there links it instead of making a second one
+    dup = Client.objects.create(name="Someone Else Inc")
+    n = len(connected.clients)
+    ss.add(dup)
+    assert len(connected.clients) == n and StaffShieldLink.objects.get(client=dup).ss_client_id == 9

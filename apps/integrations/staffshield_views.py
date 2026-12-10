@@ -35,7 +35,8 @@ def settings_page(request):
                 name = ss.test(c)
                 ss.save_connection(c, request.user)
                 audit(request, "staffshield_connected", "settings", "staffshield", c["url"], area="admin")
-                messages.success(request, f"Connected to StaffShield{f' ({name})' if name else ''}.")
+                messages.success(request, f"Connected to StaffShield{f' ({name})' if name else ''}. Below: clients that were already in StaffShield, matched to clients here. Check them and click Link.")
+                return redirect("/settings/staffshield/?match=1#match")
             elif act == "billing":
                 raw = request.POST.get("seat_price", "").strip().lstrip("$") or "0"
                 try:
@@ -55,6 +56,28 @@ def settings_page(request):
                 Setting.put("staffshield.last_sync", "")
                 r = ss.sync()
                 messages.success(request, f"Synced: {r.get('pushed', 0)} client(s) sent, totals refreshed for {r.get('totals') or 0}.")
+            elif act == "link":
+                done, problems = 0, []
+                ids = [k[5:] for k in request.POST if k.startswith("pick_") and request.POST.get(k) == "on"]
+                for sid in ids:
+                    cid = request.POST.get(f"client_{sid}", "")
+                    cl = Client.objects.filter(pk=cid).first() if cid.isdigit() and sid.isdigit() else None
+                    if not cl:
+                        continue
+                    try:
+                        ss.link_existing(cl, int(sid), request.user)
+                        done += 1
+                    except ss.StaffShieldError as e:
+                        problems.append(f"{cl.name}: {e}")
+                if done:
+                    ss.pull_totals()
+                    audit(request, "staffshield_linked", "settings", "staffshield", f"{done} existing StaffShield client(s) linked", area="admin")
+                    messages.success(request, f"Linked {done} client{'s' if done != 1 else ''}. Their training history is kept, Weststar ONE's details were sent over, and their seats are billed from now on.")
+                for p in problems[:5]:
+                    messages.error(request, p)
+                if not done and not problems:
+                    messages.info(request, "Tick the clients to link first.")
+                return redirect("/settings/staffshield/?match=1#match")
             elif act == "disconnect":
                 Setting.put("staffshield.connection", "", user=request.user)
                 audit(request, "staffshield_disconnected", "settings", "staffshield", "", area="admin")
@@ -63,13 +86,21 @@ def settings_page(request):
             messages.error(request, str(e))
         return redirect("/settings/staffshield/")
     c = ss.cfg()
+    match_rows, match_error = None, ""
+    if request.GET.get("match") and ss.configured():
+        try:
+            match_rows = ss.suggest()
+        except ss.StaffShieldError as e:
+            match_error = str(e)
     links = StaffShieldLink.objects.filter(enabled=True).select_related("client").order_by("client__name")
     seats = sum(lk.seats for lk in links)
     return render(request, "integrations/staffshield_settings.html", {
         "configured": ss.configured(), "url": c["url"], "key_id": c["key_id"], "manage": manage, "links": links, "seats": seats,
         "price": ss.seat_price(), "billing": Setting.get("staffshield.billing", "true") == "true", "line_text": Setting.get("staffshield.line_text", ""),
         "default_line": "StaffShield security awareness training", "monthly": (ss.seat_price() * seats).quantize(Decimal("0.01")),
-        "last_sync": Setting.get("staffshield.last_sync", ""), "last_error": Setting.get("staffshield.last_error", "")})
+        "last_sync": Setting.get("staffshield.last_sync", ""), "last_error": Setting.get("staffshield.last_error", ""),
+        "match_rows": match_rows, "match_error": match_error,
+        "all_clients": Client.objects.filter(archived_at__isnull=True).exclude(status="Former").only("id", "name").order_by("name") if match_rows else []})
 
 
 def training_context(request, client) -> dict:
