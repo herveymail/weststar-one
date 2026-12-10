@@ -45,7 +45,7 @@ def test_managed_services_contract_is_written_from_the_form(acct, acme):
     s = c.scope
     for want in ("Managed Services Schedule", "12 users × $95 per user per month", "2 servers × $150 per server per month", "Monthly fee: $1,540",
                  "One-time onboarding fee: $500", "Help desk:", "Quarterly dark-web scan", "1 year (12 months)", "at least 60 days", "increases by 3%",
-                 "After-hours rate: $225", "Printer toner", "Mon–Fri · 7 AM – 4:30 PM", "one signature covers both", "Onsite visits are not part"):
+                 "After-hours rate: $225", "Printer toner", "Monday to Friday, 7 AM – 4:30 PM, Mountain time", "one signature covers both", "Onsite visits are not part"):
         assert want in s, want
     t = c.terms
     for want in ("Master Services Agreement", "Weststar MSP", "Acme Dental", "State of Texas", "El Paso County", "within 15 days of the invoice date",
@@ -161,8 +161,10 @@ def test_included_hours_never_say_unlimited(acct, acme):
     acct.post("/billing/contract/build/", {**MSP, "client": acme.pk, "included_hours": "10"})
     s = Contract.objects.get().scope
     assert "nlimited" not in s and "not metered" not in s
-    for want in ("up to a combined total of 10 hours of our time per month", "Help desk: Remote help desk support", "includes up to 10 hours of Covered Services per month",
-                 "Work that is not covered or beyond the included hours: $150 per hour"):
+    for want in ("Help desk support is included up to 10 hours per month; the other services are not limited by hours", "Help desk: Remote help desk support",
+                 "Up to 10 hours per month are included (Section 4)", "includes up to 10 hours of help desk support per month", "Only help desk time counts toward those hours",
+                 "work we do behind the scenes on your servers and network, are included in the monthly fee and are not limited by hours",
+                 "Help desk support beyond the included hours, and work that is not covered: $150 per hour"):
         assert want in s, want
     # without included hours it is still the unlimited plan
     c = Contract.objects.get()
@@ -177,11 +179,11 @@ def test_msa_has_the_service_request_rules_and_our_right_to_cancel(acct, acme):
     Setting.put("company.after_hours_phone", "(602) 555-0199")
     acct.post("/billing/contract/build/", {"kind": "MSA", "client": acme.pk, "notice_days": "30"})
     t = Contract.objects.get().terms
-    for want in ("Weststar MSP means Weststar MSP Arizona and Weststar MSP Texas", "## 4. How to ask for service", "calling our help desk at (602) 555-0100",
+    for want in ("Weststar MSP is one company, with its corporate office in El Paso, Texas and a local office in Phoenix, Arizona.", "## 4. How to ask for service", "calling our help desk at (602) 555-0100",
                  "email to support@weststarmsp.com", "Weststar ONE help desk system", "do not take service requests by text message",
                  "will not text or call our technicians' cell phones", "usernames, passwords", "protected by HIPAA", "after-hours number at (602) 555-0199",
                  "There is a charge for using this number", "call you back", "up to 24 hours to fix any Level 1 ticket",
-                 "Weststar MSP Arizona and Weststar MSP Texas may stop all services and cancel this Agreement", "abusive", "unwilling to resolve problems",
+                 "Weststar MSP may stop all services and cancel this Agreement", "abusive", "unwilling to resolve problems",
                  "do not follow Weststar MSP's policies", "## 5. Fees and payment", "## 22. Electronic signatures", "price changes under Section 5"):
         assert want in t, want
     assert "{" not in t
@@ -191,10 +193,10 @@ def test_msa_cancellation_and_security_terms(acct, acme):
     acct.post("/billing/contract/build/", {"kind": "MSA", "client": acme.pk, "notice_days": "30"})
     t = Contract.objects.get().terms
     for want in ("## 7. Cancelling at your request", "do not accept a cancellation by phone", "email to chervey@weststarmsp.com", "company letterhead",
-                 "your account number", "Weststar MSP Arizona or Weststar MSP Texas will start processing your request the same business day",
+                 "your account number", "Weststar MSP will start processing your request the same business day",
                  "providing service up to the cancellation date", "release to you all passwords for the equipment and accounts you own", "$175 per hour",
                  "pay our standard hourly rate in effect at the time for any IT support", "off-contract work", "three-way call", "follow Weststar MSP's cybersecurity recommendations",
-                 "hold Weststar MSP Arizona and Weststar MSP Texas harmless from any claim arising out of a data breach", "feedback on ways to protect yourself"):
+                 "hold Weststar MSP harmless from any claim arising out of a data breach", "feedback on ways to protect yourself"):
         assert want in t, want
     assert "{" not in t
     Setting.put("legal.transition_rate", "200")
@@ -468,3 +470,20 @@ def test_one_button_sets_up_billing_and_the_account(acct, acme):
     assert job.status == "Draft" and job.subtotal == D("1500") and RecurringInvoice.objects.count() == 1
     acme.refresh_from_db()
     assert acme.plan == "Managed"  # a one-time job doesn't change the plan
+
+
+def test_support_hours_are_stated_in_the_clients_own_time_zone(acct, acme):
+    """Arizona clients get Arizona time, El Paso clients Mountain time; nothing names two Weststar companies."""
+    from apps.crm.models import Client
+    phx = Client.objects.create(name="Valley Tax", state="AZ", city="Phoenix")
+    acct.post("/billing/contract/build/", {**MSP, "client": phx.pk})
+    az = Contract.objects.get(client=phx)
+    assert "Monday to Friday, " in az.scope and ", Arizona time, excluding public holidays. These are your local times. Arizona does not change its clocks" in az.scope
+    tx = Client.objects.create(name="Sun City Tax", state="TX", city="El Paso")
+    acct.post("/billing/contract/build/", {**MSP, "client": tx.pk})
+    t = Contract.objects.get(client=tx)
+    assert "Mountain time, excluding public holidays" in t.scope and "Arizona time" not in t.scope
+    assert builder.client_tz(Client(state="TX", city="Dallas")) == "America/Chicago" and builder.client_tz(Client(state="AZ", hours_timezone="America/Denver")) == "America/Denver"
+    for c in (az, t):
+        assert "Weststar MSP Arizona" not in c.scope + c.terms and "Weststar MSP Texas" not in c.scope + c.terms
+    assert "billed at the hourly rates in your Schedule" in az.terms

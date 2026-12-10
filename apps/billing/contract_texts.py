@@ -13,7 +13,7 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 ## 1. How this Agreement works
 - This Agreement contains the general terms. The specific services, prices and term are described in one or more service schedules, statements of work, or accepted quotes (each a "Schedule").
 - Each Schedule becomes part of this Agreement when both parties sign or accept it. If a Schedule and this Agreement disagree, the Schedule controls for the services it covers, but only where it says it is changing this Agreement.
-- Work you ask for that is not covered by a Schedule is billed at our standard rates in effect at the time.
+- Work you ask for that is not covered by a Schedule is billed at the hourly rates in your Schedule. If you have no Schedule with hourly rates, it is billed at our standard rates in effect at the time, which we will tell you before we start.
 
 ## 2. Our services
 - We will perform the services in a professional and workmanlike manner, using people with the skills the work requires.
@@ -72,7 +72,7 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 - To the fullest extent the law allows, you will hold {company_entities_cap} harmless from any claim arising out of a data breach or other security incident involving your systems or data.
 - No security measure can prevent every attack. We do not guarantee that your systems will be free of viruses, ransomware, intrusion, data loss or downtime, and we are not liable for a security incident unless it was directly caused by our gross negligence or willful misconduct.
 - Unless a Schedule includes a managed backup service, you are responsible for backing up your data. Where we do manage backups, we monitor them and act on failures, but we cannot guarantee that every file can be restored.
-- Responding to and recovering from a security incident, a disaster, or a problem caused by something outside the covered services is not included in recurring fees and is billed at our standard rates unless a Schedule says otherwise.
+- Responding to and recovering from a security incident, a disaster, or a problem caused by something outside the covered services is not included in recurring fees and is billed at the hourly rates in your Schedule, or at our standard rates if your Schedule has none.
 - Your data remains yours. We access it only as needed to provide the services.
 - If you are subject to HIPAA or similar rules and we may have access to protected information, the parties will sign a separate Business Associate Agreement. Meeting the regulatory requirements that apply to your business remains your responsibility.
 
@@ -113,7 +113,7 @@ Neither party is responsible for a delay or failure caused by events beyond its 
 We are an independent contractor. Nothing in this Agreement creates a partnership, joint venture or employment relationship between the parties.
 
 ## 19. Notices
-Notices under this Agreement must be in writing and sent by email to the other party's primary business contact, with a copy by mail for a notice of breach or termination. Our address for notices is {company_address}; email {support_email}.
+Notices under this Agreement must be in writing and sent by email to the other party's primary business contact, with a copy by mail for a notice of breach or termination. Our address for notices is {company_address}; email {support_email}. A notice to cancel goes to the address in Section 7.
 
 ## 20. Governing law and disputes
 - This Agreement is governed by the laws of the State of {state}, without regard to its conflict-of-law rules.

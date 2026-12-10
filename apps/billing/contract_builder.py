@@ -94,11 +94,35 @@ def _post_cancel_rate(c) -> str:
         return "our standard hourly rate in effect at the time"
 
 
+OFFICES = "its corporate office in El Paso, Texas and a local office in Phoenix, Arizona"
+TZ_NAMES = {"America/Phoenix": "Arizona time", "America/Denver": "Mountain time", "America/Chicago": "Central time",
+            "America/Los_Angeles": "Pacific time", "America/New_York": "Eastern time"}
+
+
+def client_tz(client) -> str:
+    """The time zone support hours are stated in: the client's own. Their saved zone if set, else worked out from their state."""
+    from django.conf import settings
+    if client is None:
+        return settings.TIME_ZONE
+    if client.hours_timezone:
+        return client.hours_timezone
+    state, city = (client.state or "").strip().upper().rstrip("."), (client.city or "").lower()
+    if state in ("AZ", "ARIZONA"):
+        return "America/Phoenix"
+    if state in ("TX", "TEXAS"):
+        return "America/Denver" if "el paso" in city or not city else "America/Chicago"
+    if state in ("NM", "NEW MEXICO", "CO", "COLORADO", "UT", "UTAH"):
+        return "America/Denver"
+    if state in ("CA", "CALIFORNIA", "NV", "NEVADA"):
+        return "America/Los_Angeles"
+    return settings.TIME_ZONE
+
+
 def base_values(c) -> dict:
     v = legal.values(c.client, "msa")
     net = c.client.net_terms if c.client_id and c.client.net_terms is not None else int(Setting.get("billing.net_terms", "30") or 30)
     start = c.start_date
-    ents = (Setting.get("legal.entities", "Weststar MSP Arizona and Weststar MSP Texas") or "").strip()
+    offices = (Setting.get("legal.offices", OFFICES) or "").strip().rstrip(".")
     v.update({
         "client": c.client.name, "company_short": v["company"], "notice_days": c.notice_days or 30,
         "effective_date": f"{start:%B %-d, %Y}" if start else "the date it is signed by both parties",
@@ -108,9 +132,9 @@ def base_values(c) -> dict:
         "help_phone": f" at {v['company_phone']}" if v.get("company_phone") else "",
         "after_hours_phone": f" at {Setting.get('company.after_hours_phone', '')}" if Setting.get("company.after_hours_phone", "") else "",
         "portal_name": Setting.get("brand.app_name", "") or "Weststar ONE",
-        "entities_line": (f" In this Agreement, {v['company']} means {ents}, each of which may provide the services and enforce this Agreement." if ents else ""),
-        "company_entities_cap": ents or v["company"],
-        "company_entities_or_cap": ents.replace(" and ", " or ") if ents else v["company"],
+        # One company, two offices. (These three names are kept so agreement wording saved in Settings still fills in.)
+        "entities_line": f" {v['company']} is one company, with {offices}." if offices else "",
+        "company_entities_cap": v["company"], "company_entities_or_cap": v["company"],
         "cancel_email": Setting.get("legal.cancel_email", "chervey@weststarmsp.com") or v.get("support_email") or "our office",
         "transition_rate": _money(Setting.get("legal.transition_rate", "") or 175), "post_cancel_rate": _post_cancel_rate(c),
         "late_policy": v.get("late_policy") or "Balances not paid by the due date may be charged a late fee.",
@@ -136,11 +160,15 @@ def _msa_line(c, v) -> str:
     return f'It is governed by {v["company"]}\'s standard terms of service (the "Agreement").'
 
 
-def _support_lines(v, managed: bool, after_hours_included=False, after_hours_rate=None) -> list[str]:
+def _support_lines(v, managed: bool, after_hours_included=False, after_hours_rate=None, client=None) -> list[str]:
     from apps.helpdesk import hours as H
     from apps.helpdesk import services as hd
-    office = H.office_label()
-    sup = [f"- Support hours: {office}, excluding public holidays." if office else "- Support hours: our normal business hours, excluding public holidays.",
+    office = H.office_label().replace(" · ", ", ").replace("Mon–Fri", "Monday to Friday")
+    tz = client_tz(client)
+    zone = TZ_NAMES.get(tz, "")
+    same = " Arizona does not change its clocks, so these hours are the same all year." if tz == "America/Phoenix" else ""
+    sup = [f"- Support hours: {office}{', ' + zone if zone else ''}, excluding public holidays. These are your local times.{same}" if office
+           else "- Support hours: our normal business hours in your time zone, excluding public holidays.",
            "- How to ask for help: the client portal, email " + (v.get("support_email") or "our support address") + (f", or phone {v['company_phone']}" if v.get("company_phone") else "") + "."]
     targets = ", ".join(f"{p} — {_dur(hd.response_minutes(p, None))}" for p in ("Critical", "High", "Medium", "Low"))
     if managed:
@@ -166,7 +194,7 @@ def hourly_text(c) -> str:
         pr.append(f"- Minimum charge: {c.included_hours.normalize():f} hour{'s' if c.included_hours != 1 else ''} per onsite visit.")
     pr += [f"- {ln.strip().lstrip('-').strip()}" for ln in (c.service_notes or "").splitlines() if ln.strip()]
     pr.append("- Time is billed for the time worked, including travel where a trip charge does not apply.")
-    v.update({"msa_line": _msa_line(c, v), "pricing": "\n".join(pr), "support": "\n".join(_support_lines(v, False, after_hours_rate=c.after_hours_rate)),
+    v.update({"msa_line": _msa_line(c, v), "pricing": "\n".join(pr), "support": "\n".join(_support_lines(v, False, after_hours_rate=c.after_hours_rate, client=c.client)),
               "start_text": f"{c.start_date:%B %-d, %Y}" if c.start_date else "the date it is signed"})
     return re.sub(r"\n{3,}", "\n\n", _fill(T.HOURLY_SCHEDULE, v)).strip()
 
@@ -179,9 +207,10 @@ def schedule_text(c) -> str:
     capped = bool(c.included_hours)
     hrs = f"{c.included_hours.normalize():f} hour{'s' if c.included_hours != 1 else ''}" if capped else ""
     # Never promise "unlimited" on a contract that includes a set number of hours.
-    svc = [f"- {names[k][0]}: {names[k][1].replace('{unlimited}', 'R' if capped else 'Unlimited r')}" for k, _n, _d in catalog if k in picked]
+    svc = [f"- {names[k][0]}: {names[k][1].replace('{unlimited}', 'R' if capped else 'Unlimited r')}"
+           + (f" Up to {hrs} per month are included (Section 4)." if capped and k == "help_desk" else "") for k, _n, _d in catalog if k in picked]
     svc += [f"- {ln.strip().lstrip('-').strip()}" for ln in (c.service_notes or "").splitlines() if ln.strip()]
-    sup = _support_lines(v, True, "after_hours" in picked, c.after_hours_rate)
+    sup = _support_lines(v, True, "after_hours" in picked, c.after_hours_rate, client=c.client)
     # pricing
     lines, total = price_lines(c), monthly_total(c)
     pr = [f"- {label}: {_money(amt)} per month." for label, amt in lines] if len(lines) > 1 or (lines and c.extra_charges) else []
@@ -189,11 +218,13 @@ def schedule_text(c) -> str:
     if c.setup_fee:
         pr.append(f"- One-time onboarding fee: {_money(c.setup_fee)}, due when this Schedule is signed.")
     if c.included_hours:
-        pr.append(f"- The monthly fee includes up to {hrs} of Covered Services per month, counted across all the services in Section 2. Unused hours do not carry over.")
+        pr.append(f"- The monthly fee includes up to {hrs} of help desk support per month: the time our technicians spend on support requests from your users. Unused hours do not carry over.")
+        pr.append("- Only help desk time counts toward those hours. The other Covered Services in Section 2, including monitoring, patching, backups, security and the work we do "
+                  "behind the scenes on your servers and network, are included in the monthly fee and are not limited by hours.")
     else:
         pr.append("- Covered Services are not metered: there is no hourly charge for them.")
     if c.overage_rate:
-        pr.append(f"- Work that is not covered{' or beyond the included hours' if c.included_hours else ''}: {_money(c.overage_rate)} per hour during support hours.")
+        pr.append(f"- {'Help desk support beyond the included hours, and work that is not covered' if c.included_hours else 'Work that is not covered'}: {_money(c.overage_rate)} per hour during support hours.")
     if c.after_hours_rate:
         pr.append(f"- After-hours rate: {_money(c.after_hours_rate)} per hour outside support hours.")
     if c.trip_fee:
@@ -205,8 +236,8 @@ def schedule_text(c) -> str:
     msa_line = _msa_line(c, v)
     renew = c.renewal_months or c.term_months or 12
     v.update({
-        "covered_intro": (f'The following services ("Covered Services") are included for the monthly fee, up to a combined total of {hrs} of our time per month, '
-                          "for the users, devices and locations counted in Section 4. Time beyond that is billed at the hourly rate in Section 4:" if capped else
+        "covered_intro": (f'The following services ("Covered Services") are included for the monthly fee, for the users, devices and locations counted in Section 4. '
+                          f"Help desk support is included up to {hrs} per month; the other services are not limited by hours:" if capped else
                           'The following services are included for the monthly fee ("Covered Services"), for the users, devices and locations counted in Section 4:'),
         "msa_line": msa_line, "services": "\n".join(svc) or "- (no services picked yet)", "support": "\n".join(sup), "pricing": "\n".join(pr), "exclusions": "\n".join(ex),
         "start_text": f"{c.start_date:%B %-d, %Y}" if c.start_date else "the date this Schedule is signed",
