@@ -195,7 +195,7 @@ def test_msa_cancellation_and_security_terms(acct, acme):
     for want in ("## 7. Cancelling at your request", "do not accept a cancellation by phone", "email to chervey@weststarmsp.com", "company letterhead",
                  "your account number", "Weststar MSP will start processing your request the same business day",
                  "providing service up to the cancellation date", "release to you all passwords for the equipment and accounts you own", "$175 per hour",
-                 "pay our standard hourly rate in effect at the time for any IT support", "off-contract work", "three-way call", "follow Weststar MSP's cybersecurity recommendations",
+                 "pay our standard hourly rate in effect at the time for any IT support", "off-contract work", "three-way call", "follow Weststar MSP's cybersecurity policy and recommendations",
                  "hold Weststar MSP harmless from a claim arising out of a data breach, hacking or other security incident to the extent it was caused by",
                  "that you declined, delayed or did not allow us to carry out", "not following Weststar MSP's cybersecurity policy or recommendations",
                  "This does not apply to the extent an incident was caused by us.", "feedback on ways to protect yourself"):
