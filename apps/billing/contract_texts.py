@@ -72,11 +72,11 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 ## 9. Security, backups and data
 - Our role is to secure your systems and to give you feedback on ways to protect yourself. You agree to follow {company}'s cybersecurity policy and recommendations.
 - You will hold {company} harmless from a claim arising out of a data breach, hacking or other security incident to the extent it was caused by any of the following:
-- (a) something you, your staff or anyone you gave access to did, such as opening a harmful link or attachment, sharing a password, or installing software we did not approve;
+- (a) misuse of your systems by you, your staff or anyone you gave access to, such as opening a harmful link or attachment, sharing a password, or installing software we did not approve;
 - (b) a security fix, upgrade or change that we recommended in writing and that you declined, delayed or did not allow us to carry out; or
 - (c) not following {company}'s cybersecurity policy or recommendations.
-- This does not apply to the extent an incident was caused by us.
-- No security measure can prevent every attack. We do not guarantee that your systems will be free of viruses, ransomware, intrusion, data loss or downtime, and we are not liable for a security incident unless it was directly caused by our gross negligence or willful misconduct.
+- This protection does not cover our own work. {company} remains responsible for doing the services properly, and the paragraph above does not apply to the extent an incident was caused by our mistake or by our not doing what this Agreement requires.
+- No security measure can prevent every attack. We do not guarantee that your systems will be free of viruses, ransomware, intrusion, data loss or downtime. We are not liable for a security incident that happens even though we did what this Agreement requires.
 - Unless a Schedule includes a managed backup service, you are responsible for backing up your data. Where we do manage backups, we monitor them and act on failures, but we cannot guarantee that every file can be restored.
 - Responding to and recovering from a security incident, a disaster, or a problem caused by something outside the covered services is not included in recurring fees and is billed at the hourly rates in your Schedule, or at our standard rates if your Schedule has none.
 - Your data remains yours. We access it only as needed to provide the services.

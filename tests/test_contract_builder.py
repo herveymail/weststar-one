@@ -198,7 +198,8 @@ def test_msa_cancellation_and_security_terms(acct, acme):
                  "pay our standard hourly rate in effect at the time for any IT support", "off-contract work", "three-way call", "follow Weststar MSP's cybersecurity policy and recommendations",
                  "hold Weststar MSP harmless from a claim arising out of a data breach, hacking or other security incident to the extent it was caused by",
                  "that you declined, delayed or did not allow us to carry out", "not following Weststar MSP's cybersecurity policy or recommendations",
-                 "This does not apply to the extent an incident was caused by us.", "feedback on ways to protect yourself"):
+                 "(a) misuse of your systems by you, your staff or anyone you gave access to", "This protection does not cover our own work. Weststar MSP remains responsible for doing the services properly",
+                 "We are not liable for a security incident that happens even though we did what this Agreement requires.", "feedback on ways to protect yourself"):
         assert want in t, want
     assert "{" not in t
     Setting.put("legal.transition_rate", "200")
@@ -596,3 +597,17 @@ def test_wisp_agreement_for_cpas(acct, acme):
     acct.post(f"/billing/contract/{c.pk}/build/", {"kind": "WISP", "client": acme.pk, "notice_days": "30"})
     c.refresh_from_db()
     assert "no later than 48 hours" in c.terms and "Exhibit" not in c.terms
+
+
+def test_old_hold_harmless_wording_is_replaced_where_an_update_would_not_reach(acct, acme):
+    """An MSA saved in Settings, and built-but-unsigned agreements, get the narrower wording; signed ones are untouched."""
+    import importlib
+    m = importlib.import_module("apps.billing.migrations.0019_hold_harmless_wording")
+    old = ("## 9. Security\n- You agree to follow Weststar MSP's cybersecurity recommendations.\n- To the fullest extent the law allows, you will hold Weststar MSP harmless from any claim "
+           "arising out of a data breach or other security incident involving your systems or data.\n- No security measure can prevent every attack. " + m.OLD_3)
+    new = m.fix(old)
+    assert "fullest extent" not in new and "gross negligence" not in new and "(a) misuse of your systems" in new and "cybersecurity policy and recommendations" in new
+    assert "This protection does not cover our own work. Weststar MSP remains responsible" in new and m.fix(new) == new
+    assert "You will hold {company} harmless" in m.fix(old.replace("hold Weststar MSP harmless", "hold {company_entities_cap} harmless"))
+    acct.post("/billing/contract/build/", {**MSP, "client": acme.pk})
+    assert "fullest extent the law allows, you will hold" not in Contract.objects.get().terms
