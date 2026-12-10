@@ -92,6 +92,11 @@
       <span class="help">For things priced on their own, like a backup server, VoIP phones or alarm monitoring. They are added to the monthly total and become their own lines on the recurring invoice.</span></div>
     <div class="form-grid"><div class="field"><label for="{{ form.setup_fee.id_for_label }}">One-time onboarding fee ($)</label>{{ form.setup_fee }}{{ form.setup_fee.errors }}</div></div>
     </div>
+    <div class="form-grid" data-only="Managed One-time">
+      <div class="field"><label for="{{ form.discount_kind.id_for_label }}">Discount</label>{{ form.discount_kind }}</div>
+      <div class="field"><label for="{{ form.discount_value.id_for_label }}">How much</label>{{ form.discount_value }}{{ form.discount_value.errors }}<span class="help"><span data-only="Managed">Taken off the monthly fee every month. </span><span data-only="One-time">Taken off the fixed price. </span>Leave blank for no discount.</span></div>
+      <div class="field"><label for="{{ form.discount_note.id_for_label }}">Reason (shown on the contract)</label>{{ form.discount_note }}<span class="help">For example: Nonprofit, Multi-year term, Referral.</span></div>
+    </div>
     <div class="form-grid">
       <div class="field" data-only="Managed Break/fix One-time"><label for="{{ form.included_hours.id_for_label }}"><span data-only="Managed">Hours included per month</span><span data-only="Break/fix">Minimum hours per onsite visit</span><span data-only="One-time">Estimated hours</span></label>{{ form.included_hours }}<span class="help" data-only="Managed">Blank = covered work is unlimited. With a number here, the contract says the services are included up to that many hours a month and never says "unlimited".</span><span class="help" data-only="Break/fix">Blank = no minimum.</span><span class="help" data-only="One-time">Only used when the job is billed by the hour.</span></div>
       <div class="field"><label for="{{ form.overage_rate.id_for_label }}"><span data-only="Managed">Hourly rate for work not covered ($)</span><span data-only="Break/fix">Hourly rate ($) *</span><span data-only="One-time">Hourly rate ($)</span><span data-only="Contractor">Pay rate per hour ($)</span></label>{{ form.overage_rate }}{{ form.overage_rate.errors }}</div>

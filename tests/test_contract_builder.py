@@ -540,3 +540,37 @@ def test_exhibit_is_typed_on_the_contract_page_and_gets_its_own_page(acct, acme)
     acct.post(f"/billing/contract/{c.pk}/exhibit/", {"exhibit": "Free everything"})
     c.refresh_from_db()
     assert c.exhibit == "" and "Free everything" not in c.terms
+
+
+def test_discounts_on_managed_and_one_time_contracts(acct, acme):
+    from apps.billing.insights import apply_increase
+    from apps.billing.models import Invoice, RecurringInvoice
+    r = acct.post("/billing/contract/build/", {**MSP, "client": acme.pk, "discount_kind": "percent", "discount_value": "150"})
+    assert r.status_code == 422 and "between 0 and 100" in r.content.decode()
+    acct.post("/billing/contract/build/", {**MSP, "client": acme.pk, "discount_kind": "percent", "discount_value": "10", "discount_note": "Nonprofit"})
+    c = Contract.objects.get()
+    assert c.monthly_rate == D("1386.00") and builder.list_total(c) == D("1540")
+    for bit in ("Standard monthly fee: $1,540.", "Discount (Nonprofit): 10% off, which is $154 less each month", "Monthly fee after the discount: $1,386, billed in advance",
+                "($1,386 today) for every month left"):
+        assert bit in c.scope, bit
+    assert "$154.00 off each month" in acct.get(f"/billing/contract/{c.pk}/").content.decode()
+    Contract.objects.filter(pk=c.pk).update(status="Active")
+    acct.post(f"/billing/contract/{c.pk}/billing/")
+    rec = RecurringInvoice.objects.get()
+    assert rec.total == D("1386.00") and rec.lines.filter(description="Discount (Nonprofit): 10% off", rate=D("-154")).exists()
+    c.refresh_from_db()
+    c.increase_pct = D("5")
+    apply_increase(c)
+    rec.refresh_from_db()
+    assert rec.total == D("1455.30")  # a percent discount grows with the fee
+
+    # dollars off a one-time job
+    acct.post("/billing/contract/build/", {"kind": "One-time", "client": acme.pk, "notice_days": "30", "service_notes": "Replace switch", "flat_fee": "1200",
+                                          "discount_kind": "amount", "discount_value": "200"})
+    o = Contract.objects.get(type="One-time")
+    assert "Standard price: $1,200." in o.scope and "Discount: $200 off, which is $200 less." in o.scope and "Fixed price after the discount: $1,000" in o.scope
+    Contract.objects.filter(pk=o.pk).update(status="Active")
+    acct.post(f"/billing/contract/{o.pk}/billing/")
+    assert Invoice.objects.filter(scope=o.name).get().subtotal == D("1000")
+    # no discount typed → nothing about discounts anywhere
+    acct.post(f"/billing/contract/{c.pk}/build/", {**MSP, "client": acme.pk})

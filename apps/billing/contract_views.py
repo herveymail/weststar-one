@@ -42,7 +42,7 @@ class BuildForm(forms.ModelForm):
         model = Contract
         fields = ["client", "name", "start_date", "term_months", "renewal_months", "auto_renew", "notice_days", "increase_pct", "include_msa", "msa",
                   "users", "user_rate", "workstations", "workstation_rate", "servers", "server_rate", "flat_fee", "setup_fee", "included_hours",
-                  "overage_rate", "after_hours_rate", "trip_fee", "service_notes", "extra_charges", "exclusions", "exhibit", "our_signer", "our_title"]
+                  "overage_rate", "after_hours_rate", "trip_fee", "service_notes", "extra_charges", "exclusions", "exhibit", "discount_kind", "discount_value", "discount_note", "our_signer", "our_title"]
         widgets = {"start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "service_notes": forms.Textarea(attrs={"rows": 3}),
                    "exclusions": forms.Textarea(attrs={"rows": 3}), "exhibit": forms.Textarea(attrs={"rows": 4})}
 
@@ -50,6 +50,7 @@ class BuildForm(forms.ModelForm):
         super().__init__(*a, **kw)
         self.fields["client"].queryset = Client.objects.filter(archived_at__isnull=True).order_by("name")
         self.fields["name"].required = False
+        self.fields["discount_kind"].required = False
         self.fields["services"].choices = [(k, n) for k, n, _d in T.all_services()]
         self.fields["extra_charges"].widget = forms.Textarea(attrs={"rows": 3, "placeholder": "VoIP phones (8): 240\nAlarm monitoring: 45"})
         cid = (self.data.get("client") or self.initial.get("client") or (self.instance.client_id if self.instance.pk else None)) or 0
@@ -91,6 +92,12 @@ class BuildForm(forms.ModelForm):
                 self.add_error("term_months", "The longest this can be is 24 months (2 years).")
             d["term_months"] = m or (24 if kind == "Contractor" else 36)
             d["auto_renew"] = False
+        d["discount_kind"] = d.get("discount_kind") or "percent"
+        dv = d.get("discount_value")
+        if dv is not None and (dv < 0 or (d.get("discount_kind") == "percent" and dv > 100)):
+            self.add_error("discount_value", "A percent discount is between 0 and 100." if dv >= 0 else "A discount can't be negative.")
+        if kind not in ("Managed", "One-time"):
+            d["discount_value"], d["discount_note"] = None, ""
         if d.get("msa") and d.get("include_msa"):
             d["include_msa"] = False   # already under a signed MSA: don't attach the terms a second time
         if d.get("kind") in ("MSA", "BAA", "NDA", "Contractor"):
@@ -214,7 +221,8 @@ def _summary(c) -> list:
             out.append(("Pay rate", money(c.overage_rate) + " an hour"))
         return out + [("No taking our clients", f"{span} after it ends"), ("Notice to end", f"{c.notice_days} days")]
     if c.type == "One-time" and c.built:
-        out = [("Fixed price", money(c.flat_fee))] if c.flat_fee else []
+        off = builder.discount_amount(c, c.flat_fee or 0)
+        out = [("Fixed price", money(c.flat_fee - off))] + ([("Discount", f"{money(off)} off")] if off else []) if c.flat_fee else []
         if c.overage_rate:
             out.append(("Extra work" if c.flat_fee else "Hourly rate", money(c.overage_rate) + " an hour"))
         if c.included_hours and not c.flat_fee:
@@ -228,6 +236,8 @@ def _summary(c) -> list:
     if c.type == "Managed":
         if c.monthly_rate:
             out.append(("Monthly fee", money(c.monthly_rate)))
+        if c.built and builder.discount_amount(c, builder.list_total(c)):
+            out.append(("Discount", f"{money(builder.discount_amount(c, builder.list_total(c)))} off each month"))
         if c.built and c.term_months:
             out.append(("If cancelled early", "Rest of the term is due"))
         out.append(("Remote help desk", f"{hours(c.included_hours)} hours a month" if c.included_hours else "Unlimited") if c.built else

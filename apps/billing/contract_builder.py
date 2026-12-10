@@ -73,9 +73,32 @@ def bad_charge_lines(text: str) -> list[str]:
     return [ln.strip() for ln in (text or "").splitlines() if ln.strip() and not _CHARGE.match(ln.strip().lstrip("-•").strip())]
 
 
-def monthly_total(c) -> Decimal:
+def list_total(c) -> Decimal:
+    """The monthly fee before any discount."""
     lines = price_lines(c)
     return sum((a for _l, a in lines), ZERO) if lines else (c.monthly_rate or ZERO)
+
+
+def discount_amount(c, base: Decimal) -> Decimal:
+    """Dollars taken off `base` by this contract's discount (never more than the base)."""
+    v = c.discount_value or ZERO
+    if v <= 0 or not base:
+        return ZERO
+    off = (base * v / 100) if c.discount_kind == "percent" else v
+    return min(off, base).quantize(Decimal("0.01"))
+
+
+def discount_label(c) -> str:
+    """"Discount (Nonprofit): 10% off" — how the discount reads on the contract and the invoice."""
+    v = c.discount_value or ZERO
+    how = f"{v.normalize():f}% off" if c.discount_kind == "percent" else f"{_money(v)} off"
+    return f"Discount ({c.discount_note.strip()}): {how}" if (c.discount_note or "").strip() else f"Discount: {how}"
+
+
+def monthly_total(c) -> Decimal:
+    """What the client is billed each month: the fee after the discount."""
+    base = list_total(c)
+    return base - discount_amount(c, base) if price_lines(c) else base  # a discount only applies to a contract priced in the builder
 
 
 def _fill(text: str, values: dict) -> str:
@@ -216,7 +239,11 @@ def schedule_text(c) -> str:
     # pricing
     lines, total = price_lines(c), monthly_total(c)
     pr = [f"- {label}: {_money(amt)} per month." for label, amt in lines] if len(lines) > 1 or (lines and c.extra_charges) else []
-    pr.append(f"- Monthly fee: {_money(total)}, billed in advance each month.")
+    off = discount_amount(c, list_total(c))
+    if off:
+        pr.append(f"- Standard monthly fee: {_money(list_total(c))}.")
+        pr.append(f"- {discount_label(c)}, which is {_money(off)} less each month for as long as this Schedule is in effect.")
+    pr.append(f"- Monthly fee{' after the discount' if off else ''}: {_money(total)}, billed in advance each month.")
     if c.setup_fee:
         pr.append(f"- One-time onboarding fee: {_money(c.setup_fee)}, due when this Schedule is signed.")
     if c.included_hours:
@@ -275,7 +302,11 @@ def _start(c) -> str:
 def one_time_text(c) -> str:
     v = base_values(c)
     pr = []
-    if c.flat_fee:
+    off = discount_amount(c, c.flat_fee or ZERO)
+    if c.flat_fee and off:
+        pr += [f"- Standard price: {_money(c.flat_fee)}.", f"- {discount_label(c)}, which is {_money(off)} less.",
+               f"- Fixed price after the discount: {_money(c.flat_fee - off)} for the work in Section 1."]
+    elif c.flat_fee:
         pr.append(f"- Fixed price: {_money(c.flat_fee)} for the work in Section 1.")
     if c.overage_rate:
         pr.append(f"- {'Work beyond Section 1' if c.flat_fee else 'Hourly rate'}: {_money(c.overage_rate)} per hour during our support hours.")
@@ -411,7 +442,7 @@ def setup_steps(c) -> list[str]:
         if c.type == "Managed" and c.setup_fee:
             out.append(f"Make a draft invoice for the {_money(c.setup_fee)} onboarding fee")
         if c.type == "One-time" and (c.flat_fee or extra_charges(c)):
-            out.append(f"Make a draft invoice for the job ({_money((c.flat_fee or ZERO) + sum((a for _l, a in extra_charges(c)), ZERO))})")
+            out.append(f"Make a draft invoice for the job ({_money((c.flat_fee or ZERO) - discount_amount(c, c.flat_fee or ZERO) + sum((a for _l, a in extra_charges(c)), ZERO))})")
     ch = _client_changes(c)
     if "status" in ch:
         out.append("Mark the client Active")
@@ -479,6 +510,9 @@ def create_billing(c, user=None, prorate=False) -> dict:
             rows += [(label, 1, amt) for label, amt in extra_charges(c)]
             if not rows:
                 rows.append(("Managed services — monthly fee", 1, c.monthly_rate))
+            off = discount_amount(c, list_total(c))
+            if off and price_lines(c):
+                rows.append((discount_label(c), 1, -off))
             for i, (desc, qty, rate) in enumerate(rows):
                 RecurringLine.objects.create(schedule=r, description=desc, qty=qty, rate=rate, taxable=labor_tax, sort_order=i)
             r.recalc()
@@ -487,6 +521,8 @@ def create_billing(c, user=None, prorate=False) -> dict:
         if c.type == "One-time":
             if c.flat_fee:
                 first_lines.append((f"{c.name} — fixed price per agreement {c.number or c.name}", c.flat_fee))
+                if discount_amount(c, c.flat_fee):
+                    first_lines.append((discount_label(c), -discount_amount(c, c.flat_fee)))
             first_lines += extra_charges(c)
         else:
             if c.setup_fee:

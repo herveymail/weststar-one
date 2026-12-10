@@ -202,6 +202,8 @@ def apply_increase(c) -> dict:
                                                                                "after_hours_rate", "extra_charges", "increase_applied_on")}, updated_at=timezone.now())
         if c.recurring_id:
             for ln in c.recurring.lines.all():
+                if ln.rate < 0 and c.discount_kind == "amount":
+                    continue  # a dollars-off discount stays the same; a percent-off line grows with the fee
                 ln.rate = _q(ln.rate * f)
                 ln.save()
             c.recurring.recalc()

@@ -445,7 +445,9 @@ document.addEventListener('submit', (e) => {
     if (flat) { const f = num(flat.querySelector('input')); flat.querySelector('[data-sub]').textContent = f ? money(f) : '—'; total += f; }
     const extra = form.querySelector('[name=extra_charges]');
     if (extra) extra.value.split('\n').forEach(ln => { const m = ln.trim().match(/[:=|–—-]+\s*\$?\s*([\d,]+(?:\.\d{1,2})?)\s*(?:\/\s*mo(?:nth)?\.?|per month|a month|monthly)?\s*$/i); if (m) total += parseFloat(m[1].replace(/,/g, '')) || 0; });
-    const out = document.getElementById('cb-total'); if (out) out.textContent = money(total);
+    const dk = form.querySelector('[name=discount_kind]'), dv = form.querySelector('[name=discount_value]');
+    const off = dk && dv ? Math.min(total, dk.value === 'percent' ? total * num(dv) / 100 : num(dv)) : 0;
+    const out = document.getElementById('cb-total'); if (out) out.textContent = off > 0 ? money(total - off) + ' after ' + money(off) + ' discount' : money(total);
   }
   // Some kinds of agreement reuse a field under their own label (e.g. the one-time job's "The work" box fills the notes field).
   // Each such box shows the field's value when its kind is picked, and writes back into the field as you type.
