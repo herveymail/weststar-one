@@ -70,8 +70,12 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 - We are not responsible for outages, defects, price changes or the discontinuation of third-party products and services.
 
 ## 9. Security, backups and data
-- Our role is to secure your systems and to give you feedback on ways to protect yourself. You agree to follow {company}'s cybersecurity recommendations.
-- To the fullest extent the law allows, you will hold {company_entities_cap} harmless from any claim arising out of a data breach or other security incident involving your systems or data.
+- Our role is to secure your systems and to give you feedback on ways to protect yourself. You agree to follow {company}'s cybersecurity policy and recommendations.
+- You will hold {company} harmless from a claim arising out of a data breach, hacking or other security incident to the extent it was caused by any of the following:
+- (a) something you, your staff or anyone you gave access to did, such as opening a harmful link or attachment, sharing a password, or installing software we did not approve;
+- (b) a security fix, upgrade or change that we recommended in writing and that you declined, delayed or did not allow us to carry out; or
+- (c) not following {company}'s cybersecurity policy or recommendations.
+- This does not apply to the extent an incident was caused by us.
 - No security measure can prevent every attack. We do not guarantee that your systems will be free of viruses, ransomware, intrusion, data loss or downtime, and we are not liable for a security incident unless it was directly caused by our gross negligence or willful misconduct.
 - Unless a Schedule includes a managed backup service, you are responsible for backing up your data. Where we do manage backups, we monitor them and act on failures, but we cannot guarantee that every file can be restored.
 - Responding to and recovering from a security incident, a disaster, or a problem caused by something outside the covered services is not included in recurring fees and is billed at the hourly rates in your Schedule, or at our standard rates if your Schedule has none.
