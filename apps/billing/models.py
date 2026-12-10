@@ -277,7 +277,7 @@ class Contract(Record):
     number = models.CharField("Contract #", max_length=50, unique=True, null=True, blank=True, editable=False)
     name = models.CharField("Contract", max_length=255)
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="contracts")
-    type = models.CharField(max_length=20, choices=C("MSA", "Managed", "Break/fix", "One-time", "Project", "BAA", "NDA", "Contractor", "Other"), default="Managed")
+    type = models.CharField(max_length=20, choices=C("MSA", "Managed", "Break/fix", "One-time", "Project", "BAA", "WISP", "NDA", "Contractor", "Other"), default="Managed")
     status = models.CharField(max_length=20, choices=C("Draft", "Sent", "Active", "Expired", "Cancelled"), default="Draft")
     start_date = models.DateField("Starts", null=True, blank=True)
     end_date = models.DateField("Ends", null=True, blank=True)

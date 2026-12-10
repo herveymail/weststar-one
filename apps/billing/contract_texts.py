@@ -461,3 +461,72 @@ This Exhibit is part of the agreement above between {company} and {client}. It l
 
 {items}
 """
+
+
+# For tax and accounting firms: the service-provider agreement the FTC Safeguards Rule asks them to have with us,
+# and what we do to support their Written Information Security Plan (WISP).
+WISP = """## Information Security Agreement (WISP)
+This Agreement is between {client} (the "Firm") and {company} ("Service Provider"). It takes effect on {effective_date}.
+
+The Firm prepares tax returns or provides accounting and financial services. It must protect its clients' information under the Gramm-Leach-Bliley Act, the FTC Safeguards Rule (16 CFR Part 314) and IRS guidance (Publications 4557 and 5708), and it keeps a Written Information Security Plan (the "WISP") to do so. This Agreement sets out how Service Provider protects that information while providing IT services to the Firm (the "Services"), and how it supports the Firm's WISP.
+
+## 1. Definitions
+- "Customer Information" means non-public personal information about the Firm's clients, in any form, that Service Provider can reach through the Services. It includes names with Social Security or taxpayer numbers, tax returns and the information in them, financial account details and sign-in credentials.
+- "Security Event" means unauthorized access to Customer Information, or unauthorized access to, disruption of or misuse of a system that holds it.
+- "Safeguards Rule" means 16 CFR Part 314, as amended.
+
+## 2. Who is responsible for what
+- The Firm owns its WISP and is responsible for its information security program. The Firm names the person in charge of it (its "Qualified Individual") and tells Service Provider who that is.
+- Service Provider is a service provider to the Firm under the Safeguards Rule. It will put in place and keep up the safeguards in this Agreement for the Customer Information it can reach.
+- Service Provider is not the Firm's Qualified Individual and does not write or certify the Firm's WISP, unless the parties agree to that in writing.
+
+## 3. How Service Provider protects Customer Information
+- Service Provider will reach Customer Information only as needed to provide the Services. It will not use it for any other purpose, and will not sell it or share it with anyone except as the Firm directs or the law requires.
+- Only Service Provider staff who need access for the Services will have it. They are bound to keep it confidential and receive security training at least once a year.
+- Service Provider protects its own accounts and the tools it uses to reach the Firm's systems with multi-factor authentication, gives each technician their own sign-in, and keeps a record of remote access.
+- Service Provider encrypts Customer Information when it moves across the internet, and when it is stored in the backup and management tools Service Provider supplies, wherever those systems support encryption.
+- Service Provider will not copy Customer Information onto its own systems except as needed for backups and support, and will not keep it on personal devices.
+- Any subcontractor or vendor that Service Provider gives access to Customer Information must agree to protect it to the same standard.
+- Service Provider keeps its own written information security program and reviews it at least once a year.
+
+## 4. How Service Provider supports the Firm's WISP
+On the systems covered by the Firm's services Schedule, Service Provider will:
+- keep a list of the computers, servers and network equipment it manages;
+- keep operating systems and supported software patched, and keep endpoint protection installed and monitored;
+- set up multi-factor authentication on the systems that support it;
+- monitor the backups it manages and act when one fails;
+- remove a person's access promptly when the Firm says they have left;
+- once a year, when the Firm asks, give a written summary of the safeguards in place on those systems for the Firm's risk assessment and WISP review; and
+- answer the Qualified Individual's reasonable questions about those safeguards.
+- Writing or rewriting the WISP, a formal risk assessment, penetration testing, staff training and work on systems outside the Schedule are not included. Service Provider can quote them on request.
+
+## 5. What the Firm will do
+- Follow {company}'s cybersecurity policy and recommendations, and approve the security fixes Service Provider recommends within a reasonable time.
+- Tell Service Provider promptly when staff join, leave or change roles, and when it suspects a Security Event.
+- Train its own staff, keep its WISP current, and decide who in the Firm may see Customer Information.
+- Not send Customer Information, passwords or tax documents to Service Provider by email or in a support request. If Service Provider needs something sensitive, it will ask for it another way.
+
+## 6. Security Events
+- Service Provider will tell the Firm without unreasonable delay, and no later than {wisp_notice_hours} hours after confirming it, of a Security Event that affects Customer Information and involves Service Provider's systems, staff or tools, or that Service Provider discovers on the Firm's systems.
+- The notice will say what happened, when, what information is believed to be involved and what has been done about it. Service Provider will send updates as it learns more.
+- Service Provider will give the Firm the facts it needs to meet its own duties, such as notice to the FTC (within 30 days of discovery when the unencrypted information of 500 or more consumers is involved), the IRS, state agencies and affected clients. The Firm decides whether notice is required and sends it.
+- Work to respond to and recover from a Security Event is billed as the Master Services Agreement provides.
+
+## 7. Review
+- Once a year the Firm may ask Service Provider to confirm in writing that it meets this Agreement, and Service Provider will answer the Firm's reasonable security questions. This is how the Firm checks on Service Provider as the Safeguards Rule requires.
+- If Service Provider learns that it can no longer meet this Agreement, it will tell the Firm.
+
+## 8. When the Services end
+- Within 30 days after the Services end, Service Provider will return to the Firm, or securely delete, the Customer Information it holds, and remove its access to the Firm's systems.
+- Copies in routine backups are deleted on the normal backup schedule. Anything Service Provider must keep by law stays protected by this Agreement for as long as it is kept.
+
+## 9. Term
+- This Agreement lasts for as long as Service Provider provides Services to the Firm.
+- The duty to protect Customer Information has no end date. It continues for as long as Service Provider holds or can reach any of it.
+
+## 10. General
+- This Agreement is part of the Master Services Agreement between the parties. Where the two differ on how Customer Information is protected, this Agreement applies. The limits of liability and the other terms of the Master Services Agreement apply to this Agreement.
+- This Agreement is not legal advice. The Firm is responsible for its own compliance with the Safeguards Rule, IRS requirements and state law.
+- This Agreement is governed by the laws of the State of {state}. Any dispute will be heard in {county} County, {state}.
+- Changes must be in writing and signed by both parties. Electronic signatures count as originals.
+"""

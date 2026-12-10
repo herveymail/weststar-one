@@ -207,8 +207,9 @@ DOCS = {
 
 
 def _client_agreements():
-    from apps.billing.contract_texts import BAA, MSA
+    from apps.billing.contract_texts import BAA, MSA, WISP
     DOCS["msa"] = ("Master Services Agreement (MSA)", MSA, "The base agreement used by the contract builder (Billing › Contracts › New agreement).")
+    DOCS["wisp"] = ("Information Security Agreement (WISP)", WISP, "For tax and accounting firms (FTC Safeguards Rule). Used by the contract builder.")
     DOCS["baa"] = ("Business Associate Agreement (BAA)", BAA, "For clients covered by HIPAA. Used by the contract builder.")
 
 

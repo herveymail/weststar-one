@@ -12,8 +12,8 @@
     <h2>What and who</h2>
     <div class="form-grid">
       <div class="field"><label for="{{ form.kind.id_for_label }}">Kind of agreement</label>{{ form.kind }}
-        <span class="help">MSA = the general terms, signed once per client. Managed and break/fix contracts list the services and prices. One-time support is for a single job. A BAA is for clients covered by HIPAA. An NDA keeps both sides' information private. A contractor agreement is for an outside tech who works on our clients.</span></div>
-      <div class="field"><label for="{{ form.client.id_for_label }}"><span data-only="Managed Break/fix One-time MSA BAA NDA">Client *</span><span data-only="Contractor">Contractor *</span></label>{{ form.client }}{{ form.client.errors }}<span class="help" data-only="Contractor">Add the contractor under Clients first, with the type set to Contractor and a main contact with their email. They will not show up in the billing check.</span></div>
+        <span class="help">MSA = the general terms, signed once per client. Managed and break/fix contracts list the services and prices. One-time support is for a single job. A BAA is for clients covered by HIPAA. A WISP agreement is for CPAs and tax preparers. An NDA keeps both sides' information private. A contractor agreement is for an outside tech who works on our clients.</span></div>
+      <div class="field"><label for="{{ form.client.id_for_label }}"><span data-only="Managed Break/fix One-time MSA BAA WISP NDA">Client *</span><span data-only="Contractor">Contractor *</span></label>{{ form.client }}{{ form.client.errors }}<span class="help" data-only="Contractor">Add the contractor under Clients first, with the type set to Contractor and a main contact with their email. They will not show up in the billing check.</span></div>
       <div class="field wide"><label for="{{ form.name.id_for_label }}">Name</label>{{ form.name }}<span class="help">Leave blank and it's named for you.</span></div>
       <div class="field"><label for="{{ form.start_date.id_for_label }}">Start date</label>{{ form.start_date }}<span class="help">Blank = the day it is signed.</span></div>
       <div class="field" data-only="Managed Break/fix MSA BAA Contractor"><label for="{{ form.notice_days.id_for_label }}">Notice to cancel (days)</label>{{ form.notice_days }}{{ form.notice_days.errors }}</div>
@@ -69,7 +69,7 @@
     <p class="help" style="margin:0">Need another option in this list every time? Add it in Settings › Contract defaults › Extra services.</p>
   </section>
 
-  <section class="card pad stack" data-only="Managed Break/fix One-time MSA">
+  <section class="card pad stack" data-only="Managed Break/fix One-time MSA WISP">
     <h2>Exhibit A: special terms for this client</h2>
     <p class="muted" style="margin:0">Only for things this client gets that our standard contract does not give. Each line becomes a term in an exhibit at the end of the agreement, and the exhibit wins wherever it differs from the standard wording. Leave it empty for a standard contract.</p>
     <div class="field"><label for="{{ form.exhibit.id_for_label }}">Special terms (one per line)</label>{{ form.exhibit }}{{ form.exhibit.errors }}
@@ -110,6 +110,10 @@
     <h2>What is not covered</h2>
     <ul class="small muted" style="margin:0;padding-left:18px">{% for x in exclusions %}<li>{{ x }}</li>{% endfor %}</ul>
     <div class="field"><label for="{{ form.exclusions.id_for_label }}">Add more exclusions (one per line)</label>{{ form.exclusions }}</div>
+  </section>
+  <section class="card pad stack" data-only="WISP">
+    <h2>About the WISP agreement</h2>
+    <p class="muted" style="margin:0">CPAs and tax preparers must keep a Written Information Security Plan (WISP) and, under the FTC Safeguards Rule, must have their IT provider agree in writing to protect client tax and financial information. This is that agreement: how we protect the information, what we do to support their WISP, how fast we tell them about a security event, and that the protection has no end date. The firm stays responsible for its own WISP. The wording and the hours allowed to report an event are in Settings › Legal. Anything special for one firm goes in Exhibit A.</p>
   </section>
   <section class="card pad stack" data-only="BAA">
     <h2>About the BAA</h2>

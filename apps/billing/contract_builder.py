@@ -152,6 +152,7 @@ def base_values(c) -> dict:
         "net_terms_text": f"within {net} days of the invoice date" if net else "when you receive them",
         "liability_months": Setting.get("legal.liability_months", "") or "12",
         "breach_days": Setting.get("legal.baa_breach_days", "") or "10",
+        "wisp_notice_hours": Setting.get("legal.wisp_notice_hours", "") or "72",
         "help_phone": f" at {v['company_phone']}" if v.get("company_phone") else "",
         "after_hours_phone": f" at {Setting.get('company.after_hours_phone', '')}" if Setting.get("company.after_hours_phone", "") else "",
         "portal_name": Setting.get("brand.app_name", "") or "Weststar ONE",
@@ -169,6 +170,10 @@ def base_values(c) -> dict:
 
 def msa_text(c) -> str:
     return _fill(legal.text("msa"), base_values(c)).strip()
+
+
+def wisp_text(c) -> str:
+    return _fill(legal.text("wisp"), base_values(c)).strip()
 
 
 def baa_text(c) -> str:
@@ -363,6 +368,8 @@ def build(c, save=True):
     if c.type == "MSA":
         c.scope, c.terms = "", msa_text(c)
         c.monthly_rate = None
+    elif c.type == "WISP":
+        c.scope, c.terms, c.monthly_rate = "", wisp_text(c), None
     elif c.type == "BAA":
         c.scope, c.terms = "", baa_text(c)
         c.monthly_rate = None
@@ -388,7 +395,7 @@ def build(c, save=True):
                 c.end_date = date(c.start_date.year + y, m + 1, c.start_date.day) - __import__("datetime").timedelta(days=1)
             except ValueError:  # e.g. the 31st of a shorter month
                 c.end_date = date(c.start_date.year + y, m + 1, 28)
-    if c.type in ("MSA", "Managed", "Break/fix", "One-time"):  # same list as contract_views.EXHIBIT_KINDS
+    if c.type in ("MSA", "Managed", "Break/fix", "One-time", "WISP"):  # same list as contract_views.EXHIBIT_KINDS
         ex = exhibit_text(c)
         if ex and c.terms:   # always the last thing in the document
             c.terms += "\n\n" + ex

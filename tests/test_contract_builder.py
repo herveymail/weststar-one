@@ -576,3 +576,23 @@ def test_discounts_on_managed_and_one_time_contracts(acct, acme):
     assert Invoice.objects.filter(scope=o.name).get().subtotal == D("1000")
     # no discount typed → nothing about discounts anywhere
     acct.post(f"/billing/contract/{c.pk}/build/", {**MSP, "client": acme.pk})
+
+
+def test_wisp_agreement_for_cpas(acct, acme):
+    r = acct.post("/billing/contract/build/", {"kind": "WISP", "client": acme.pk, "notice_days": "30", "exhibit": "Technicians with access have passed a background check."})
+    assert r.status_code == 302
+    c = Contract.objects.get(type="WISP")
+    assert c.name == "Information Security Agreement (WISP) — Acme Dental" and c.monthly_rate is None and not c.scope
+    for bit in ('Acme Dental (the "Firm") and Weststar MSP ("Service Provider")', "FTC Safeguards Rule (16 CFR Part 314)", "## 3. How Service Provider protects Customer Information",
+                "no later than 72 hours after confirming it", "within 30 days of discovery when the unencrypted information of 500 or more consumers",
+                "The duty to protect Customer Information has no end date", "Service Provider is not the Firm's Qualified Individual",
+                "## Exhibit A: Terms for Acme Dental only", "- Technicians with access have passed a background check."):
+        assert bit in c.terms, bit
+    assert "{" not in c.terms
+    page = acct.get(f"/billing/contract/{c.pk}/").content.decode()
+    assert "We report a security event within" in page and ">Firm<" in page
+    assert acct.get(f"/billing/contract/{c.pk}/pdf/").status_code == 200
+    Setting.put("legal.wisp_notice_hours", "48")
+    acct.post(f"/billing/contract/{c.pk}/build/", {"kind": "WISP", "client": acme.pk, "notice_days": "30"})
+    c.refresh_from_db()
+    assert "no later than 48 hours" in c.terms and "Exhibit" not in c.terms

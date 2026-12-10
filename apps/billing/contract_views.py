@@ -27,14 +27,15 @@ from .models import Contract, contract_link
 
 
 KIND_NAMES = {"MSA": "Master Services Agreement", "Managed": "Managed Services Agreement", "Break/fix": "Break/Fix Services Agreement",
-              "One-time": "One-Time Support Agreement", "BAA": "Business Associate Agreement", "NDA": "Mutual Non-Disclosure Agreement",
+              "One-time": "One-Time Support Agreement", "BAA": "Business Associate Agreement", "WISP": "Information Security Agreement (WISP)", "NDA": "Mutual Non-Disclosure Agreement",
               "Contractor": "Independent Contractor Agreement"}
 
 
 class BuildForm(forms.ModelForm):
     kind = forms.ChoiceField(choices=[("Managed", "Managed services (MSP) contract"), ("Break/fix", "Break/fix contract (hourly, on request)"),
                                       ("One-time", "One-time support (a single job)"), ("MSA", "Master Services Agreement (MSA) only"),
-                                      ("BAA", "Business Associate Agreement (BAA, for HIPAA clients)"), ("NDA", "Non-disclosure agreement (NDA)"),
+                                      ("BAA", "Business Associate Agreement (BAA, for HIPAA clients)"),
+                                      ("WISP", "Information security agreement (WISP, for CPAs and tax preparers)"), ("NDA", "Non-disclosure agreement (NDA)"),
                                       ("Contractor", "Contractor agreement (protects our clients)")])
     services = forms.MultipleChoiceField(choices=[], required=False, widget=forms.CheckboxSelectMultiple)
 
@@ -100,7 +101,7 @@ class BuildForm(forms.ModelForm):
             d["discount_value"], d["discount_note"] = None, ""
         if d.get("msa") and d.get("include_msa"):
             d["include_msa"] = False   # already under a signed MSA: don't attach the terms a second time
-        if d.get("kind") in ("MSA", "BAA", "NDA", "Contractor"):
+        if d.get("kind") in ("MSA", "BAA", "WISP", "NDA", "Contractor"):
             d["include_msa"], d["msa"] = False, None
         return d
 
@@ -111,6 +112,9 @@ def _defaults(request, client=None) -> dict:
         return v or None
     msa = Contract.objects.filter(client=client, type="MSA", status="Active", archived_at__isnull=True).first() if client else None
     kind = request.GET.get("kind")
+    if kind == "WISP":
+        return {"kind": kind, "client": client.pk if client else None, "notice_days": 30, "our_signer": request.user.name,
+                "our_title": getattr(request.user, "title", "") or "", "include_msa": False}
     if kind in ("NDA", "Contractor"):
         return {"kind": kind, "client": client.pk if client else None, "term_months": 24 if kind == "Contractor" else 36, "notice_days": 14 if kind == "Contractor" else 30,
                 "our_signer": request.user.name, "our_title": getattr(request.user, "title", "") or "", "include_msa": False}
@@ -174,7 +178,7 @@ def build(request, pk=None):
 
 
 DOC_TITLES = dict(KIND_NAMES)
-EXHIBIT_KINDS = ("MSA", "Managed", "Break/fix", "One-time")
+EXHIBIT_KINDS = ("MSA", "Managed", "Break/fix", "One-time", "WISP")
 
 
 class _Part(SafeString):
@@ -211,6 +215,9 @@ def _summary(c) -> list:
 
     def hours(v):
         return f"{float(v):g}"
+    if c.type == "WISP" and c.built:
+        return [("Covers", "Your clients' tax and financial information"), ("We report a security event within", f"{Setting.get('legal.wisp_notice_hours', '') or '72'} hours"),
+                ("Lasts", "As long as we provide services"), ("Protection of the information", "No end date")]
     if c.type in ("NDA", "Contractor") and c.built:
         m = min(c.term_months or 24, 24) if c.type == "Contractor" else (c.term_months or 36)
         span = f"{m // 12} year{'s' if m != 12 else ''}" if m % 12 == 0 else f"{m} months"
@@ -297,7 +304,7 @@ def doc_context(c, for_pdf=False) -> dict:
             "accent": Setting.get("brand.color", "") or "#0A4B85", "doc_title": title, "doc_eyebrow": "Agreement",
             "doc_date": sig.created_at if sig else (c.our_signed_at or timezone.now()), "doc_status": status,
             "provider_role": "Business Associate" if baa else "Company" if c.type == "Contractor" else "Service provider",
-            "client_role": "Covered Entity" if baa else "Contractor" if c.type == "Contractor" else "Client",
+            "client_role": "Covered Entity" if baa else "Contractor" if c.type == "Contractor" else "Firm" if c.type == "WISP" else "Client",
             "client_lines": [x for x in (cl.address, town) if x], "client_contact": person.name if person else "",
             "parts": _doc_parts(c, title), "summary": _summary(c),
             "scope_html": legal.to_html(c.scope), "terms_html": legal.to_html(c.terms), "signature": sig, "price_lines": lines,
