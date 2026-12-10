@@ -61,6 +61,8 @@
 .cd-body li { margin-bottom: 4px; padding-left: 2px; }
 .cd-body li::marker { color: var(--brand); }
 .cd-part + .cd-part { margin-top: 40px; padding-top: 30px; border-top: 3px double var(--rule); }
+/* An exhibit always starts on a fresh page of the PDF and the printed copy. */
+.cd-part.cd-exhibit { page-break-before: always; break-before: page; margin-top: 0; padding-top: 0; border-top: 0; }
 .cd-law { color: var(--soft); font-size: 13px; margin-top: 16px; }
 
 /* Signatures */
@@ -84,6 +86,8 @@
 .cd-mono { font-family: "Liberation Mono", "Courier New", monospace; font-size: 10px; word-break: break-all; }
 
 /* screen only */
+.cd-part.cd-exhibit { margin-top: 40px; padding-top: 30px; border-top: 3px double var(--rule); }
+@media print { .cd-part.cd-exhibit { margin-top: 0; padding-top: 0; border-top: 0; } }
 @media (max-width: 720px) {
   .cdoc { padding: 28px 20px 32px; font-size: 15.5px; }
   .cd-head, .cd-title, .cd-head.cd-band { flex-direction: column; align-items: flex-start; }

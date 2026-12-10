@@ -357,7 +357,7 @@ def build(c, save=True):
                 c.end_date = date(c.start_date.year + y, m + 1, c.start_date.day) - __import__("datetime").timedelta(days=1)
             except ValueError:  # e.g. the 31st of a shorter month
                 c.end_date = date(c.start_date.year + y, m + 1, 28)
-    if c.type in ("MSA", "Managed", "Break/fix", "One-time"):
+    if c.type in ("MSA", "Managed", "Break/fix", "One-time"):  # same list as contract_views.EXHIBIT_KINDS
         ex = exhibit_text(c)
         if ex and c.terms:   # always the last thing in the document
             c.terms += "\n\n" + ex

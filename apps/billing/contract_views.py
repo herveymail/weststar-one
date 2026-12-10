@@ -15,6 +15,8 @@ from django.template.loader import render_to_string
 
 from apps.core import legal
 from apps.core.audit import audit
+from django.utils.safestring import SafeString
+
 from apps.core.models import Setting
 from apps.core.permissions import can
 from apps.crm.models import Client
@@ -165,6 +167,12 @@ def build(request, pk=None):
 
 
 DOC_TITLES = dict(KIND_NAMES)
+EXHIBIT_KINDS = ("MSA", "Managed", "Break/fix", "One-time")
+
+
+class _Part(SafeString):
+    """One part of the document (schedule, MSA, exhibit) as safe HTML, flagged when it is an exhibit."""
+    exhibit = False
 
 
 def _doc_parts(c, title: str) -> list:
@@ -183,7 +191,9 @@ def _doc_parts(c, title: str) -> list:
             same = not parts and m.group(1).strip().lower() == title.lower()
             h = ("" if same else f"<h2>{m.group(1)}</h2>") + h[m.end():]
         h = re.sub(r"<h3>(\d+)\.\s+", r'<h3><span class="n">\1.</span> ', h)
-        parts.append(mark_safe(h))  # noqa: S308 — to_html escaped every piece; only tags are added here
+        part = _Part(mark_safe(h))  # noqa: S308 — to_html escaped every piece; only tags are added here
+        part.exhibit = raw.lstrip().startswith("## Exhibit ")  # an exhibit starts on its own page
+        parts.append(part)
     return parts
 
 
@@ -305,8 +315,24 @@ def page(request, pk):
                                                           "kind_name": KIND_NAMES.get(c.type, c.type),
                                                           "can_bill": c.type in ("Managed", "Break/fix", "One-time") and c.built and c.status == "Active" and can(request.user, "billing", "edit"),
                                                           "setup_steps": builder.setup_steps(c), "first_part": builder.first_month_part(c) if c.type == "Managed" and not c.recurring_id and not c.setup_invoice_id else None,
-                                                          "can_edit": can(request.user, "billing", "edit"), "editable": not c.signed and c.status in ("Draft", "Sent"),
+                                                          "can_exhibit": c.built and c.type in EXHIBIT_KINDS, "can_edit": can(request.user, "billing", "edit"), "editable": not c.signed and c.status in ("Draft", "Sent"),
                                                           "schedules": c.schedules.filter(archived_at__isnull=True) if c.type == "MSA" else []})
+
+
+@login_required
+def exhibit(request, pk):
+    """Type Exhibit A straight on the contract's page: saved, and the wording rebuilt with it on its own page."""
+    if request.method != "POST" or not can(request.user, "billing", "edit"):
+        raise PermissionDenied
+    c = get_object_or_404(Contract.objects.select_related("client"), pk=pk, archived_at__isnull=True)
+    if c.signed or c.status not in ("Draft", "Sent") or not c.built or c.type not in EXHIBIT_KINDS:
+        messages.error(request, "A signed agreement can't be changed. Make a new agreement to change the exhibit.")
+        return redirect(f"/billing/contract/{c.pk}/")
+    c.exhibit = (request.POST.get("exhibit") or "").strip()[:20000]
+    builder.build(c)
+    audit(request, "update", "contracts", c.pk, f"{'Updated' if c.exhibit else 'Removed'} Exhibit A on {c.name}", area="billing")
+    messages.success(request, "Exhibit A saved. It is the last page of the agreement." if c.exhibit else "Exhibit A removed.")
+    return redirect(f"/billing/contract/{c.pk}/#exhibit")
 
 
 @login_required

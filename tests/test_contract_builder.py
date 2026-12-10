@@ -516,3 +516,27 @@ def test_exhibit_a_carries_what_one_client_gets_that_others_do_not(acct, acme):
     for bit in ("billed in 15-minute increments", "minimum charge of one hour", "any single job we estimate at more than 4 hours", "Minimum standards: every covered system"):
         assert bit in c.terms + c.scope, bit
     assert "{" not in c.terms + c.scope
+
+
+def test_exhibit_is_typed_on_the_contract_page_and_gets_its_own_page(acct, acme):
+    acct.post("/billing/contract/build/", {**MSP, "client": acme.pk})
+    c = Contract.objects.get()
+    page = acct.get(f"/billing/contract/{c.pk}/").content.decode()
+    assert f'action="/billing/contract/{c.pk}/exhibit/"' in page and "cd-exhibit" not in page
+    r = acct.post(f"/billing/contract/{c.pk}/exhibit/", {"exhibit": "No trip charge for onsite visits.\nTax software installs are included."})
+    assert r.status_code == 302
+    c.refresh_from_db()
+    assert c.exhibit.startswith("No trip charge") and c.terms.rstrip().endswith("- Tax software installs are included.")
+    page = acct.get(f"/billing/contract/{c.pk}/").content.decode()
+    assert '<section class="cd-part cd-exhibit" id="exhibit-a"><h2>Exhibit A: Terms for Acme Dental only</h2>' in page
+    from apps.billing.contract_views import doc_css
+    assert ".cd-part.cd-exhibit { page-break-before: always" in doc_css()
+    assert acct.get(f"/billing/contract/{c.pk}/pdf/").status_code == 200
+    acct.post(f"/billing/contract/{c.pk}/exhibit/", {"exhibit": ""})
+    c.refresh_from_db()
+    assert "Exhibit" not in c.terms
+    # a signed agreement is locked
+    Contract.objects.filter(pk=c.pk).update(status="Active")
+    acct.post(f"/billing/contract/{c.pk}/exhibit/", {"exhibit": "Free everything"})
+    c.refresh_from_db()
+    assert c.exhibit == "" and "Free everything" not in c.terms

@@ -126,6 +126,7 @@ urlpatterns = [
     path("billing/contract/<int:pk>/pdf/", cbv.pdf, name="contract_pdf"),
     path("billing/contract/<int:pk>/drive/", cbv.drive, name="contract_drive"),
     path("billing/contract/<int:pk>/billing/", cbv.billing, name="contract_billing"),
+    path("billing/contract/<int:pk>/exhibit/", cbv.exhibit, name="contract_exhibit"),
     path("billing/contract/<int:pk>/send/", bv.contract_send, name="contract_send"),
     path("billing/renewal/<int:pk>/quote/", bv.renewal_quote, name="renewal_quote"),
     path("billing/<slug:kind>/<int:pk>/", bv.document, name="document"),

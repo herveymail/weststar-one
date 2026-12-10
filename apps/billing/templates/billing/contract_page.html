@@ -56,6 +56,14 @@
       {% elif c.status == "Active" %}<p class="small" style="margin:0;color:var(--good)">✓ Billing and the client's account are set up for this contract.</p>
       {% else %}<p class="small muted" style="margin:0">Nothing to set up for this contract.</p>{% endif %}
     </section>{% endif %}
+    {% if can_exhibit %}<section class="card pad stack" style="gap:8px" id="exhibit"><h2>Exhibit A</h2>
+      <p class="small muted" style="margin:0">What this client gets that our standard contract does not give. It prints on its own page at the end of the agreement and wins wherever it differs from the standard wording.</p>
+      {% if can_edit and editable %}<form method="post" action="/billing/contract/{{ c.pk }}/exhibit/" class="stack" style="gap:8px">{% csrf_token %}
+        <textarea name="exhibit" class="textarea" rows="7" aria-label="Exhibit A terms, one per line" placeholder="One term per line, for example:&#10;No trip charge for onsite visits.&#10;Yearly tax software installs and updates are included.">{{ c.exhibit }}</textarea>
+        <div class="row" style="gap:8px"><button class="btn primary small">Save exhibit</button>{% if c.exhibit %}<a class="small" href="#exhibit-a">See it in the agreement</a>{% endif %}</div></form>
+      {% elif c.exhibit %}<ul class="small" style="margin:0;padding-left:18px">{% for ln in c.exhibit.splitlines %}{% if ln.strip %}<li>{{ ln }}</li>{% endif %}{% endfor %}</ul>
+      {% else %}<p class="small" style="margin:0">None: this agreement is on standard terms.</p>{% endif %}
+    </section>{% endif %}
     {% if schedules %}<section class="card pad stack" style="gap:6px"><h2>Contracts under this MSA</h2>{% for s in schedules %}<a href="/billing/contract/{{ s.pk }}/">{{ s.name }}</a><span class="small muted">{{ s.status }}{% if s.monthly_rate %} · {{ s.monthly_rate|dollars }}/mo{% endif %}</span>{% endfor %}</section>{% endif %}
     <section class="card pad stack" style="gap:6px"><h2>How signing works</h2>
       <p class="small muted" style="margin:0">The client gets an email with a private link, reads the agreement and signs by typing their name — no account needed. We keep their name, title, the time, their IP address and a fingerprint of the exact text they signed. Once signed, the wording is locked and the PDF carries a signature page.</p>

@@ -21,7 +21,7 @@
     {% if price_lines|length > 1 %}<table class="cd-prices">{% for label, amt in price_lines %}<tr><td>{{ label }}</td><td>{{ amt|dollars }}</td></tr>{% endfor %}<tr class="total"><td>Total each month</td><td>{{ c.monthly_rate|dollars }}</td></tr></table>{% endif %}
   </div>{% endif %}
   <div class="cd-body">
-    {% for part in parts %}<section class="cd-part{% if not forloop.first %} cd-next{% endif %}">{{ part }}</section>{% empty %}<p class="cd-law">This contract has no wording yet.</p>{% endfor %}
+    {% for part in parts %}<section class="cd-part{% if part.exhibit %} cd-exhibit{% elif not forloop.first %} cd-next{% endif %}"{% if part.exhibit %} id="exhibit-a"{% endif %}>{{ part }}</section>{% empty %}<p class="cd-law">This contract has no wording yet.</p>{% endfor %}
     {% if law %}<p class="cd-law">{{ law }}</p>{% endif %}
   </div>
   <div class="cd-sign">
