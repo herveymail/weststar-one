@@ -1,0 +1,51 @@
+{% extends "core/settings_frame.html" %}{% load ws %}
+{% block title %}StaffShield · Settings{% endblock %}
+{% block settings %}
+<div class="page-head"><div class="titles"><h1>StaffShield training</h1>
+  <p class="desc">Security awareness training at StaffShield. Add a client from its <b>Training</b> tab; its seats are billed here. Staff open StaffShield with the StaffShield button and only see clients they can see here. Only totals are kept in Weststar ONE: no trainee names or scores.</p></div>
+  {% if configured %}<span class="pill good" style="margin-left:auto">● Connected</span>{% else %}<span class="pill" style="margin-left:auto">Not connected</span>{% endif %}</div>
+
+{% if configured %}
+<div class="ar-tiles" style="margin-bottom:14px">
+  <div class="card pad ar-tile"><span class="small muted">Clients in StaffShield</span><b style="font-size:18px">{{ links|length }}</b></div>
+  <div class="card pad ar-tile"><span class="small muted">Trainees (seats)</span><b style="font-size:18px">{{ seats }}</b></div>
+  <div class="card pad ar-tile"><span class="small muted">Billed a month</span><b style="font-size:18px">{% if billing %}${{ monthly }}{% else %}Off{% endif %}</b></div>
+  <div class="card pad ar-tile"><span class="small muted">Last sync</span><b style="font-size:18px">{% if last_sync %}{{ last_sync|slice:":16"|cut:"T"|default:"—" }}{% else %}not yet{% endif %}</b></div>
+</div>
+{% if last_error %}<div class="banner warn">Last sync problem: {{ last_error }}</div>{% endif %}
+<div class="split">
+  <section class="card pad stack" style="flex:1 1 340px">
+    <h2>Billing</h2>
+    <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="billing">
+      <label class="check"><input type="checkbox" name="billing"{% if billing %} checked{% endif %}{% if not manage %} disabled{% endif %}> Bill StaffShield seats</label>
+      <div><label for="seat_price">Price per trainee, per month</label><input class="input" id="seat_price" name="seat_price" value="{{ price }}" inputmode="decimal"{% if not manage %} disabled{% endif %}></div>
+      <div><label for="line_text">Invoice line text</label><input class="input" id="line_text" name="line_text" value="{{ line_text }}" placeholder="{{ default_line }}"{% if not manage %} disabled{% endif %}></div>
+      <p class="small muted" style="margin:0">Seats are added to the client's recurring invoice when it's made (× 3 for quarterly, × 12 for yearly). A client with no recurring invoice gets its own draft invoice on the 1st. A seat is anyone on a roster there who isn't archived.</p>
+      {% if manage %}<div><button class="btn primary">Save</button></div>{% endif %}
+    </form>
+  </section>
+  <section class="card pad stack" style="flex:1 1 300px">
+    <h2>Connection</h2>
+    <div class="kv"><div><div class="label">StaffShield</div><div><a href="{{ url }}" target="_blank" rel="noopener">{{ url }}</a></div></div><div><div class="label">API key</div><div class="mono small">{{ key_id }}</div></div></div>
+    {% if manage %}<div class="row" style="gap:8px;flex-wrap:wrap">
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sync"><button class="btn small">Sync now</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="disconnect"><button class="btn small danger" data-confirm="Disconnect StaffShield? Nothing syncs and the StaffShield button stops working until you connect again.">Disconnect</button></form>
+    </div>
+    <details><summary class="small">Paste a new connection code</summary><form method="post" class="stack" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="action" value="connect"><textarea class="input" name="code" rows="3" placeholder="ssc1.…" required></textarea><div><button class="btn small primary">Connect</button></div></form></details>{% endif %}
+  </section>
+</div>
+<h2 style="margin-top:22px">Clients in StaffShield</h2>
+<section class="card table-card"><table class="grid">
+<thead><tr><th>Client</th><th class="num">Seats</th><th>Finished</th><th>Due</th><th>Last billed</th></tr></thead>
+<tbody>{% for l in links %}<tr><td><a href="/clients/{{ l.client_id }}/?tab=Training"><b>{{ l.client.name }}</b></a>{% if l.last_error %}<div class="small bad-text">{{ l.last_error }}</div>{% endif %}</td>
+  <td class="num">{{ l.seats }}</td><td class="small">{{ l.completed }} of {{ l.learners }}</td><td class="small">{{ l.next_due|date:"M j, Y"|default:"—" }}</td><td class="small">{{ l.billed_month|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="5" class="muted">No clients yet. Open a client, go to its <b>Training</b> tab and click <b>Add to StaffShield</b>.</td></tr>{% endfor %}</tbody></table></section>
+{% else %}
+<section class="card pad stack" style="max-width:720px">
+  <h2>Connect</h2>
+  <p class="small" style="margin:0">In StaffShield, sign in as the owner, go to <b>Owner › Weststar ONE</b>, enter this app's address and click <b>Connect</b>. Copy the connection code it shows (it starts with <span class="mono">ssc1.</span>) and paste it here.</p>
+  {% if manage %}<form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="connect"><textarea class="input" name="code" rows="4" placeholder="ssc1.…" required></textarea><div><button class="btn primary">Connect</button></div></form>
+  {% else %}<p class="muted small">Ask an admin to connect it.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,326 @@
+"""StaffShield security training (staffshield.io), run from here.
+
+- Settings › Integrations › StaffShield: paste the connection code from StaffShield (Owner › Weststar ONE). It holds
+  StaffShield's address, an API key for this app and the secret for sign-in links. Stored encrypted.
+- A client's Training tab: "Add to StaffShield" (paid add-on, so only clients you add). Name, industry, main contact and
+  status are pushed when they change; making a client Inactive/Former or archiving it removes it from StaffShield.
+- Totals (seats, finished, due date) come back every hour. Only counts are stored here: no names, emails or scores.
+- Billing: seats × the price per seat go on the client's recurring invoice when it's made; a client with no
+  recurring invoice gets its own draft invoice on the 1st.
+- The StaffShield button signs staff straight in: admins and managers as StaffShield admins; help desk and techs with
+  enroll / add staff / remind only, limited to the clients they can see here.
+"""
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import time
+import urllib.error
+import urllib.request
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+from django.utils import timezone
+
+from apps.core.models import Setting
+
+REF = "wone:"
+ADMIN_ROLES = ("admin", "manager")
+HELPDESK_ROLES = ("help_desk", "tech")
+
+
+class StaffShieldError(Exception):
+    pass
+
+
+# ── settings ──
+def cfg() -> dict:
+    try:
+        raw = json.loads(Setting.get("staffshield.connection", "") or "{}")
+    except ValueError:
+        raw = {}
+    return {"url": (raw.get("url") or "").rstrip("/"), "key_id": raw.get("key_id", ""), "secret": raw.get("secret", ""), "sso_secret": raw.get("sso_secret", "")}
+
+
+def configured() -> bool:
+    c = cfg()
+    return bool(c["url"] and c["key_id"] and c["secret"] and c["sso_secret"])
+
+
+def parse_code(code: str) -> dict:
+    code = "".join((code or "").split())
+    if not code.startswith("ssc1."):
+        raise StaffShieldError("That isn't a StaffShield connection code (it starts with ssc1.).")
+    try:
+        body = code[5:]
+        d = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+    except (ValueError, UnicodeDecodeError):
+        raise StaffShieldError("That connection code is damaged. Copy it again from StaffShield.") from None
+    if d.get("v") != 1 or not all(isinstance(d.get(k), str) and d.get(k) for k in ("url", "key_id", "secret", "sso_secret")):
+        raise StaffShieldError("That connection code is incomplete. Copy it again from StaffShield.")
+    if not d["url"].startswith(("https://", "http://localhost", "http://127.0.0.1")):
+        raise StaffShieldError("StaffShield's address in that code isn't https.")
+    return {"url": d["url"].rstrip("/"), "key_id": d["key_id"], "secret": d["secret"], "sso_secret": d["sso_secret"]}
+
+
+def save_connection(c: dict, user=None) -> None:
+    Setting.put("staffshield.connection", json.dumps(c), secret=True, user=user)
+
+
+def seat_price() -> Decimal:
+    try:
+        return max(Decimal("0"), Decimal(Setting.get("staffshield.seat_price", "0") or "0"))
+    except InvalidOperation:
+        return Decimal("0")
+
+
+def billing_on() -> bool:
+    return Setting.get("staffshield.billing", "true") == "true" and seat_price() > 0
+
+
+def line_text() -> str:
+    return Setting.get("staffshield.line_text", "") or "StaffShield security awareness training"
+
+
+# ── HTTP ──
+def _http(method: str, url: str, body: bytes, headers: dict) -> tuple[int, object]:
+    """Returns (status, parsed JSON or text). Tests replace this function."""
+    req = urllib.request.Request(url, data=body if method != "GET" else None, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 — https address from the connection code
+            raw, code = r.read().decode("utf-8", "replace"), r.status
+    except urllib.error.HTTPError as e:
+        raw, code = e.read().decode("utf-8", "replace"), e.code
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise StaffShieldError(f"Couldn't reach StaffShield: {getattr(e, 'reason', e)}") from e
+    try:
+        return code, json.loads(raw) if raw else None
+    except ValueError:
+        return code, raw
+
+
+def api(method: str, path: str, payload: dict | None = None, c: dict | None = None) -> dict:
+    """Signed call to StaffShield's API v1 (X-Key-Id / X-Timestamp / X-Signature over METHOD\\nPATH\\nTS\\nsha256(body))."""
+    c = c or cfg()
+    if not (c["url"] and c["key_id"] and c["secret"]):
+        raise StaffShieldError("StaffShield isn't connected. Settings › Integrations › StaffShield.")
+    body = b"" if payload is None else json.dumps(payload).encode()
+    full = "/api/v1" + path
+    sign_path = full.split("?", 1)[0]
+    ts = str(int(time.time()))
+    canonical = f"{method}\n{sign_path}\n{ts}\n{hashlib.sha256(body).hexdigest()}"
+    sig = hmac.new(c["secret"].encode(), canonical.encode(), hashlib.sha256).hexdigest()
+    code, data = _http(method, c["url"] + full, body, {"X-Key-Id": c["key_id"], "X-Timestamp": ts, "X-Signature": sig,
+                                                       "Content-Type": "application/json", "Accept": "application/json"})
+    if code >= 400 or not isinstance(data, dict):
+        msg = (data.get("error") or {}).get("message") if isinstance(data, dict) and isinstance(data.get("error"), dict) else None
+        raise StaffShieldError(f"StaffShield said {code}: {msg or str(data)[:200]}")
+    return data
+
+
+def test(c: dict | None = None) -> str:
+    d = api("GET", "/ping", c=c)
+    data = d.get("data") if isinstance(d.get("data"), dict) else {}
+    return str(data.get("partner") or "")
+
+
+# ── clients ──
+def wanted_active(client) -> bool:
+    return client.archived_at is None and client.status in ("Active", "Lead")
+
+
+def client_payload(client) -> dict:
+    main = client.contacts.filter(is_primary=True, archived_at__isnull=True).first() if hasattr(client, "contacts") else None
+    link = getattr(client, "staffshield", None)
+    return {"name": client.name[:150], "external_ref": f"{REF}{client.pk}", "industry": (client.industry or "")[:100],
+            "contact_name": (main.name if main else "")[:120], "contact_email": ((main.email if main else "") or client.email or "")[:190].lower(),
+            "contact_phone": ((main.phone or main.mobile) if main else client.phone or "")[:40], "timezone": client.hours_timezone or "",
+            "status": "active" if (link is None or link.enabled) and wanted_active(client) else "archived"}
+
+
+def push(link) -> None:
+    """Send this client's details (and whether it's in StaffShield at all) to StaffShield."""
+    payload = client_payload(link.client)
+    if payload["contact_email"] and "@" not in payload["contact_email"]:
+        payload["contact_email"] = ""
+    if link.ss_client_id is None and payload["status"] == "archived":
+        link.dirty = False
+        link.save(update_fields=["dirty"])
+        return
+    try:
+        d = api("POST", "/clients", payload)       # upsert on external_ref
+        link.ss_client_id = d["data"]["id"]
+        if payload["status"] == "archived":      # POST doesn't archive an existing client; PATCH does
+            api("PATCH", f"/clients/{link.ss_client_id}", {"status": "archived"})
+        link.dirty, link.last_error, link.pushed_at = False, "", timezone.now()
+    except StaffShieldError as e:
+        link.last_error = str(e)[:300]
+    link.save(update_fields=["ss_client_id", "dirty", "last_error", "pushed_at"])
+    if link.last_error:
+        raise StaffShieldError(link.last_error)
+
+
+def add(client, user=None):
+    from .models import StaffShieldLink
+    link, _ = StaffShieldLink.objects.get_or_create(client=client)
+    link.enabled, link.dirty = True, True
+    if not link.added_at:
+        link.added_at, link.added_by = timezone.now(), user
+    link.save()
+    push(link)
+    pull_totals()
+    return link
+
+
+def remove(client):
+    link = getattr(client, "staffshield", None)
+    if link is None:
+        return
+    link.enabled, link.dirty = False, True
+    link.save(update_fields=["enabled", "dirty"])
+    push(link)
+
+
+def pull_totals() -> int:
+    from .models import StaffShieldLink
+    d = api("GET", f"/clients/summary?external_ref_prefix={REF}")
+    rows = {r.get("external_ref"): r for r in d.get("data", []) if isinstance(r, dict)}
+    n = 0
+    for link in StaffShieldLink.objects.select_related("client"):
+        r = rows.get(f"{REF}{link.client_id}")
+        if not r:
+            continue
+        link.ss_client_id = r.get("id") or link.ss_client_id
+        link.seats, link.learners, link.completed = int(r.get("seats") or 0), int(r.get("learners") or 0), int(r.get("completed") or 0)
+        link.not_finished, link.certificates_12mo = int(r.get("not_finished") or 0), int(r.get("certificates_12mo") or 0)
+        try:
+            link.next_due = date.fromisoformat(r["next_due"]) if r.get("next_due") else None
+        except ValueError:
+            link.next_due = None
+        link.totals_at = timezone.now()
+        link.save()
+        n += 1
+    Setting.put("staffshield.last_sync", timezone.now().isoformat())
+    return n
+
+
+def sync() -> dict:
+    """Background job: push changed clients, then refresh totals (hourly)."""
+    from .models import StaffShieldLink
+    if not configured():
+        return {"skipped": "not connected"}
+    pushed = errors = 0
+    for link in StaffShieldLink.objects.filter(dirty=True).select_related("client"):
+        try:
+            push(link)
+            pushed += 1
+        except StaffShieldError:
+            errors += 1
+    last = Setting.get("staffshield.last_sync", "")
+    pulled = None
+    try:
+        stale = not last or (timezone.now() - timezone.datetime.fromisoformat(last)).total_seconds() > 3600
+    except ValueError:
+        stale = True
+    if stale:
+        try:
+            pulled = pull_totals()
+            Setting.put("staffshield.last_error", "")
+        except StaffShieldError as e:
+            Setting.put("staffshield.last_error", str(e)[:300])
+            errors += 1
+    return {"pushed": pushed, "totals": pulled, "errors": errors}
+
+
+def mark_dirty(client_id: int) -> None:
+    from .models import StaffShieldLink
+    StaffShieldLink.objects.filter(client_id=client_id).update(dirty=True)
+
+
+# ── sign-in links ──
+def role_for(user) -> str | None:
+    if not user.is_active:
+        return None
+    if user.role in ADMIN_ROLES and not user.scoped_clients.exists():
+        return "admin"
+    if user.role in HELPDESK_ROLES or user.scoped_clients.exists():
+        return "helpdesk"
+    return None
+
+
+def sign_in_url(user, client=None) -> str:
+    c = cfg()
+    role = role_for(user)
+    if not configured() or role is None:
+        raise StaffShieldError("StaffShield isn't available for your login.")
+    scoped = list(user.scoped_clients.values_list("id", flat=True))
+    now = int(time.time())
+    claims = {"v": 1, "iss": "weststar-one", "email": user.email.lower(), "name": user.name or user.email, "role": role,
+              "clients": [f"{REF}{i}" for i in scoped] if scoped else None, "iat": now, "exp": now + 60,
+              "nonce": secrets.token_urlsafe(24)}
+    if client is not None:
+        claims["go"] = f"{REF}{client.pk}"
+    payload = base64.urlsafe_b64encode(json.dumps(claims, separators=(",", ":")).encode()).decode().rstrip("=")
+    sig = hmac.new(c["sso_secret"].encode(), payload.encode(), hashlib.sha256).hexdigest()
+    return f"{c['url']}/sso/weststar-one/?t={payload}.{sig}"
+
+
+# ── billing ──
+MONTHS = {"Month": 1, "Quarter": 3, "Year": 12}
+
+
+def invoice_line(link, months: int = 1) -> dict | None:
+    """{description, qty, rate} for this client's seats, or None when there's nothing to bill."""
+    if not billing_on() or not link.enabled or link.seats <= 0 or not wanted_active(link.client):
+        return None
+    rate = (seat_price() * months).quantize(Decimal("0.01"))
+    period = "" if months == 1 else f" ({months} months)"
+    return {"description": f"{line_text()}{period}: {link.seats} trainee{'s' if link.seats != 1 else ''}", "qty": link.seats, "rate": rate}
+
+
+def add_to_recurring(inv, schedule) -> bool:
+    """Called when a recurring invoice is made: add the client's StaffShield seats as a line."""
+    from apps.billing.models import InvoiceLine
+    link = getattr(schedule.client, "staffshield", None)
+    month = inv.invoice_date.strftime("%Y-%m")
+    if link is None or link.billed_month == month:
+        return False
+    ln = invoice_line(link, MONTHS.get(schedule.frequency, 1))
+    if not ln:
+        return False
+    InvoiceLine.objects.create(invoice=inv, description=ln["description"], qty=ln["qty"], rate=ln["rate"], taxable=False, sort_order=999)
+    link.billed_month = month
+    link.save(update_fields=["billed_month"])
+    return True
+
+
+def monthly_invoices() -> dict:
+    """On the 1st: a draft invoice for each StaffShield client that has no active recurring invoice to carry the seats."""
+    from django.db import transaction
+
+    from apps.billing.models import Invoice, InvoiceLine, RecurringInvoice
+    from apps.core.numbering import next_number
+
+    from .models import StaffShieldLink
+    today = timezone.localdate()
+    month = today.strftime("%Y-%m")
+    if not configured() or not billing_on() or today.day > 5:
+        return {"created": 0}
+    created = 0
+    for link in StaffShieldLink.objects.filter(enabled=True).exclude(billed_month=month).select_related("client"):
+        if RecurringInvoice.objects.filter(client=link.client, status="Active", archived_at__isnull=True).exists():
+            continue   # its recurring invoice carries the seats
+        ln = invoice_line(link)
+        if not ln:
+            continue
+        with transaction.atomic():
+            inv = Invoice.objects.create(number=next_number("invoice"), client=link.client, status="Draft", invoice_date=today,
+                                         due_date=today + timezone.timedelta(days=link.client.net_terms or 30), tax_rate=link.client.tax_rate,
+                                         scope=f"{line_text()} — {today:%B %Y}")
+            InvoiceLine.objects.create(invoice=inv, description=ln["description"], qty=ln["qty"], rate=ln["rate"], taxable=False, sort_order=0)
+            inv.recalc()
+            link.billed_month = month
+            link.save(update_fields=["billed_month"])
+        created += 1
+    return {"created": created}

@@ -1,0 +1,30 @@
+{% load ws %}
+{% if not ss_configured %}
+<div class="later"><b style="display:block;color:var(--text);font-size:15px;margin-bottom:4px">StaffShield isn't connected</b>Security awareness training for this client's staff runs in StaffShield. An admin connects it in <a href="/settings/staffshield/">Settings › StaffShield training</a>.</div>
+{% elif not ss_link or not ss_link.enabled %}
+<section class="card pad stack" style="max-width:720px">
+  <h2>Security awareness training</h2>
+  <p style="margin:0">{{ c.name }} isn't signed up for StaffShield training.{% if ss_link and not ss_link.enabled %} (It was removed{% if ss_link.billed_month %}; last billed {{ ss_link.billed_month }}{% endif %}. Its training history is still in StaffShield.){% endif %}</p>
+  <p class="small muted" style="margin:0">Adding it creates the client in StaffShield and keeps its name, industry and main contact in sync. It's billed {% if ss_price %}${{ ss_price }} per trainee a month{% else %}per trainee (set the price in Settings › StaffShield training){% endif %} once people are on a roster.</p>
+  {% if ss_can_manage %}{% if ss_active %}<form method="post" action="/clients/{{ c.pk }}/staffshield/">{% csrf_token %}<input type="hidden" name="action" value="add"><button class="btn primary" data-confirm="Add {{ c.name }} to StaffShield training? It's billed per trainee.">{% icon "plus" 16 %}Add to StaffShield</button></form>{% else %}<p class="small muted" style="margin:0">Only active clients can be added.</p>{% endif %}
+  {% else %}<p class="small muted" style="margin:0">Ask someone who handles billing to add it.</p>{% endif %}
+</section>
+{% else %}
+<div class="ar-tiles" style="margin-bottom:14px">
+  <div class="card pad ar-tile"><span class="small muted">Finished</span><b style="font-size:18px">{{ ss_link.completed }} of {{ ss_link.learners }}</b><div class="meter" style="margin-top:6px"><span style="width:{{ ss_pct }}%"></span></div></div>
+  <div class="card pad ar-tile"><span class="small muted">Not finished</span><b style="font-size:18px">{{ ss_link.not_finished }}</b></div>
+  <div class="card pad ar-tile"><span class="small muted">Due</span><b style="font-size:18px">{{ ss_link.next_due|date:"M j, Y"|default:"—" }}</b></div>
+  <div class="card pad ar-tile"><span class="small muted">Seats billed</span><b style="font-size:18px">{{ ss_link.seats }}{% if ss_monthly %} · ${{ ss_monthly }}/mo{% endif %}</b></div>
+</div>
+{% if ss_link.last_error %}<div class="banner warn">Couldn't update StaffShield: {{ ss_link.last_error }}</div>{% endif %}
+<section class="card pad stack" style="max-width:820px">
+  <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+    <h2 class="grow" style="margin:0">StaffShield training</h2>
+    {% if ss_can_open %}<a class="btn primary" href="/staffshield/?client={{ c.pk }}" target="_blank" rel="noopener">Open in StaffShield</a>{% endif %}
+    {% if ss_can_manage %}<form method="post" action="/clients/{{ c.pk }}/staffshield/">{% csrf_token %}<input type="hidden" name="action" value="refresh"><button class="btn small">Refresh</button></form>
+    <form method="post" action="/clients/{{ c.pk }}/staffshield/">{% csrf_token %}<input type="hidden" name="action" value="remove"><button class="btn small danger" data-confirm="Remove {{ c.name }} from StaffShield? Its training stops taking new people and it's no longer billed. Training history and certificates stay in StaffShield.">Remove</button></form>{% endif %}
+  </div>
+  <p class="small muted" style="margin:0">{{ ss_link.certificates_12mo }} certificate{{ ss_link.certificates_12mo|pluralize }} in the last 12 months · totals from {% if ss_link.totals_at %}{{ ss_link.totals_at|timesince }} ago{% else %}not yet{% endif %}. Trainee names, progress and certificates are in StaffShield, not here.</p>
+  {% if not ss_active %}<p class="small bad-text" style="margin:0">This client isn't active, so it's been removed from StaffShield and isn't billed.</p>{% endif %}
+</section>
+{% endif %}

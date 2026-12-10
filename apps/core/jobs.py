@@ -45,6 +45,8 @@ def recurring_invoices():
             )
             for i, ln in enumerate(s.lines.all()):
                 InvoiceLine.objects.create(invoice=inv, description=ln.description, qty=ln.qty, rate=ln.rate, taxable=ln.taxable, sort_order=i)
+            from apps.integrations import staffshield
+            staffshield.add_to_recurring(inv, s)   # StaffShield training seats, when the client has it
             inv.recalc()
             s.next_run = _add_months(s.next_run, {"Year": 12, "Quarter": 3}.get(s.frequency, 1))
             s.save(update_fields=["next_run", "updated_at"])
@@ -160,6 +162,16 @@ def recurring_tickets():
     return {"opened": made}
 
 
+def staffshield_sync():
+    from apps.integrations import staffshield
+    return staffshield.sync()
+
+
+def staffshield_invoices():
+    from apps.integrations import staffshield
+    return staffshield.monthly_invoices()
+
+
 def backups():
     from .backups import run_queued
     return run_queued()
@@ -200,6 +212,8 @@ JOBS = {
     "recurring-invoices": {"label": "Recurring invoices", "every_minutes": 60, "run": recurring_invoices},
     "overdue-invoices": {"label": "Mark overdue invoices", "every_minutes": 60, "run": overdue_invoices},
     "msp360": {"label": "MSP360: sync backups, tickets for failed plans", "every_minutes": 15, "run": msp360_sync},
+    "staffshield": {"label": "StaffShield: send client changes, refresh training totals (hourly)", "every_minutes": 2, "run": staffshield_sync},
+    "staffshield-invoices": {"label": "StaffShield: seat invoices for clients without a recurring invoice (1st of the month)", "every_minutes": 360, "run": staffshield_invoices},
     "recurring-tickets": {"label": "Recurring tickets", "every_minutes": 60, "run": recurring_tickets},
     "backups": {"label": "Backups (Back up now, restores, and the nightly backup)", "every_minutes": 1, "run": backups},
     "morning-summary": {"label": "Morning summary emails (people who turned it on in Profile)", "every_minutes": 30, "run": morning_summary},

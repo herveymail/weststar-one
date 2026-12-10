@@ -137,6 +137,9 @@ def settings_page(request, page):
     if target == "integrations":
         from apps.integrations.views import hub
         return hub(request)
+    if target == "staffshield":
+        from apps.integrations.staffshield_views import settings_page as ss_settings
+        return ss_settings(request)
     if target == "import":
         from apps.legacy.views import import_page
         return import_page(request)

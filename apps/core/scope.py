@@ -50,4 +50,4 @@ def ScopedManager(*paths):  # noqa: N802 — used like a class
 
 
 # What a client-limited login may open. Everything else is refused.
-ALLOWED = ("/tickets/", "/tech/", "/files/", "/profile/", "/account/", "/logout/", "/login/", "/static/", "/brand/", "/health/", "/legal/", "/clock/", "/settings/my_security/")
+ALLOWED = ("/tickets/", "/staffshield/", "/tech/", "/files/", "/profile/", "/account/", "/logout/", "/login/", "/static/", "/brand/", "/health/", "/legal/", "/clock/", "/settings/my_security/")

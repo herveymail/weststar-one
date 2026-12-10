@@ -14,10 +14,14 @@ def app_context(request):
     open_form = of if _re.fullmatch(r"/(m/[a-z_]+/(new|\d+)|tickets/new)/(\?[A-Za-z0-9_=&%.+-]*)?", of) else ""
     nav = []
     limited = bool(getattr(request, "client_scope", None))   # a contractor login: only the ticket screens exist for them
+    from apps.integrations import staffshield
+    ss_ok = staffshield.configured() and staffshield.role_for(user) is not None
     for group, short, icon, items in NAV:
         visible = []
         for item_id, label, url, area in items:
-            if limited and not url.startswith("/tickets/"):
+            if item_id == "staffshield" and not ss_ok:
+                continue
+            if limited and not url.startswith(("/tickets/", "/staffshield/")):
                 continue
             if area == "*" or can(user, area):
                 active = path == "/" if url == "/" else path.startswith(url)

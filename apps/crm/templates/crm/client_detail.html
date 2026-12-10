@@ -55,6 +55,8 @@
 </div>
 {% elif tab == "Tickets" %}
 <section class="card" style="overflow:hidden">{% include "crm/_ticket_rows.html" %}</section>
+{% elif tab == "Training" %}
+{% include "integrations/_staffshield_client.html" %}
 {% elif tab == "Backups" %}
 {% if backups.companies %}
 <p class="muted" style="margin:0">MSP360 compan{{ backups.companies|length|pluralize:"y,ies" }}: {{ backups.companies|join:", " }} · {{ backups.computers|length }} computer{{ backups.computers|length|pluralize }}{% if backups.failed %} · <b style="color:var(--crit)">{{ backups.failed }} failed</b>{% endif %} · <a href="/backups/?show=all">All backups</a></p>

@@ -154,10 +154,16 @@ def cards() -> list[dict]:
                      *(("On", "good") if Setting.get("chat.webhook_url", "") else ("Off", "")), "", "/settings/google_chat/"))
     out.append(_card("offsite", "Offsite backups (Wasabi / S3)", "Where the nightly backup of this app is copied.",
                      *(("Set up", "good") if Setting.get("backup.s3_bucket", "") and Setting.get("backup.s3_key", "") else ("Not set up", "")), Setting.get("backup.s3_bucket", ""), "/settings/offsite/"))
+    from . import staffshield as ss
+    from .models import StaffShieldLink
+    ss_err = Setting.get("staffshield.last_error", "")
+    out.append(_card("staffshield", "StaffShield training", "Security awareness training: clients, seats billed here, StaffShield button for staff.",
+                     *((("Error", "bad") if ss_err else ("Connected", "good")) if ss.configured() else ("Not connected", "")),
+                     ss_err or (f"{StaffShieldLink.objects.filter(enabled=True).count()} client(s) · last sync {_ago(Setting.get('staffshield.last_sync', ''))}" if ss.configured() else ""),
+                     "/settings/staffshield/"))
     # Not rebuilt yet — say so plainly.
     for key, name, desc, url, saved in (
         ("yeastar", "Yeastar phone system", "Call log sync and recordings on tickets and clients.", "/settings/phone/", Setting.get("phone.yeastar_client_id", "")),
-        ("staffshield", "StaffShield training", "Security training courses and certificates.", "", ""),
         ("zoho_assist", "Zoho Assist", "Start remote sessions from a ticket.", "", ""),
     ):
         out.append(_card(key, name, desc, "Being rebuilt", "warn", "Your settings from the old app are saved and will be used once this is rebuilt." if saved else "Not rebuilt yet.", url, built=False))

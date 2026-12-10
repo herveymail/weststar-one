@@ -12,7 +12,7 @@ from .models import Client
 TABS = [
     ("Overview", None), ("Contacts", "contacts"), ("Tickets", None), ("Assets", "assets"), ("Network", "networks"),
     ("Contracts", "contracts"), ("Invoices", "invoices"), ("Quotes", "quotes"), ("Projects", "projects"), ("Notes", "client_notes"),
-    ("Domains", "domains"), ("Policies", "policies"), ("Training", "training"), ("Backups", None), ("Files", None), ("Texts", None), ("Flags", None),
+    ("Domains", "domains"), ("Policies", "policies"), ("Training", None), ("Backups", None), ("Files", None), ("Texts", None), ("Flags", None),
     ("Checklists", None), ("Portal", None), ("Offboarding", None),
 ]
 
@@ -66,6 +66,9 @@ def client_detail(request, pk):
         ctx.update(account_contacts_summary(client))
     ctx["flags"] = client.active_flags
     ctx["offboarding"] = client.offboardings.filter(status="Open").first()
+    if tab == "Training":
+        from apps.integrations.staffshield_views import training_context
+        ctx.update(training_context(request, client))
     if tab == "Backups":
         from apps.integrations import msp360
         ctx["backups"] = msp360.for_client(client)
