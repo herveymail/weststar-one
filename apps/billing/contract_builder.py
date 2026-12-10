@@ -138,6 +138,8 @@ def base_values(c) -> dict:
         "cancel_email": Setting.get("legal.cancel_email", "chervey@weststarmsp.com") or v.get("support_email") or "our office",
         "transition_rate": _money(Setting.get("legal.transition_rate", "") or 175), "post_cancel_rate": _post_cancel_rate(c),
         "late_policy": v.get("late_policy") or "Balances not paid by the due date may be charged a late fee.",
+        "bill_increment": Setting.get("legal.bill_increment", "") or "15", "bill_minimum": Setting.get("legal.bill_minimum", "") or "one hour",
+        "project_hours": Setting.get("legal.project_hours", "") or "4",
     })
     return v
 
@@ -232,7 +234,7 @@ def schedule_text(c) -> str:
     elif "onsite" not in picked:
         pr.append("- Onsite visits are not part of the Covered Services and are billed at the hourly rate.")
     # exclusions
-    ex = [f"- {x}" for x in T.EXCLUSIONS] + [f"- {ln.strip().lstrip('-').strip()}" for ln in (c.exclusions or "").splitlines() if ln.strip()]
+    ex = [f"- {x.replace('{project_hours}', str(v['project_hours']))}" for x in T.EXCLUSIONS] + [f"- {ln.strip().lstrip('-').strip()}" for ln in (c.exclusions or "").splitlines() if ln.strip()]
     msa_line = _msa_line(c, v)
     renew = c.renewal_months or c.term_months or 12
     v.update({
@@ -318,6 +320,12 @@ def contractor_text(c) -> str:
     return re.sub(r"\n{3,}", "\n\n", _fill(T.CONTRACTOR, v)).strip()
 
 
+def exhibit_text(c) -> str:
+    """Exhibit A: what this one client gets that the standard terms don't. Empty when there is nothing special."""
+    items = [f"- {ln.strip().lstrip('-•').strip()}" for ln in (c.exhibit or "").splitlines() if ln.strip()]
+    return _fill(T.EXHIBIT, {**base_values(c), "items": "\n".join(items)}).strip() if items else ""
+
+
 def build(c, save=True):
     """Write the agreement's wording (and the monthly total) from the builder fields."""
     from datetime import date
@@ -349,6 +357,12 @@ def build(c, save=True):
                 c.end_date = date(c.start_date.year + y, m + 1, c.start_date.day) - __import__("datetime").timedelta(days=1)
             except ValueError:  # e.g. the 31st of a shorter month
                 c.end_date = date(c.start_date.year + y, m + 1, 28)
+    if c.type in ("MSA", "Managed", "Break/fix", "One-time"):
+        ex = exhibit_text(c)
+        if ex and c.terms:   # always the last thing in the document
+            c.terms += "\n\n" + ex
+        elif ex:
+            c.scope += "\n\n" + ex
     c.built = True
     if save:
         c.save()

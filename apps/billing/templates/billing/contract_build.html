@@ -69,6 +69,13 @@
     <p class="help" style="margin:0">Need another option in this list every time? Add it in Settings › Contract defaults › Extra services.</p>
   </section>
 
+  <section class="card pad stack" data-only="Managed Break/fix One-time MSA">
+    <h2>Exhibit A: special terms for this client</h2>
+    <p class="muted" style="margin:0">Only for things this client gets that our standard contract does not give. Each line becomes a term in an exhibit at the end of the agreement, and the exhibit wins wherever it differs from the standard wording. Leave it empty for a standard contract.</p>
+    <div class="field"><label for="{{ form.exhibit.id_for_label }}">Special terms (one per line)</label>{{ form.exhibit }}{{ form.exhibit.errors }}
+      <span class="help">Examples: “No trip charge for onsite visits.” · “Yearly tax software installs and updates are included.” · “The monthly fee will not increase during the first term.”</span></div>
+  </section>
+
   <section class="card pad stack" data-only="Managed Break/fix One-time Contractor">
     <h2><span data-only="Managed Break/fix One-time">Price</span><span data-only="Contractor">Pay</span></h2>
     <div class="form-grid" data-only="One-time"><div class="field"><label for="ot-price">Fixed price ($)</label><input id="ot-price" class="input" inputmode="decimal" data-mirror="{{ form.flat_fee.id_for_label }}" data-kinds="One-time">{{ form.flat_fee.errors }}<span class="help">Leave blank to bill the job by the hour.</span></div></div>

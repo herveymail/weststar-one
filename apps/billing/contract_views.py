@@ -40,9 +40,9 @@ class BuildForm(forms.ModelForm):
         model = Contract
         fields = ["client", "name", "start_date", "term_months", "renewal_months", "auto_renew", "notice_days", "increase_pct", "include_msa", "msa",
                   "users", "user_rate", "workstations", "workstation_rate", "servers", "server_rate", "flat_fee", "setup_fee", "included_hours",
-                  "overage_rate", "after_hours_rate", "trip_fee", "service_notes", "extra_charges", "exclusions", "our_signer", "our_title"]
+                  "overage_rate", "after_hours_rate", "trip_fee", "service_notes", "extra_charges", "exclusions", "exhibit", "our_signer", "our_title"]
         widgets = {"start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "service_notes": forms.Textarea(attrs={"rows": 3}),
-                   "exclusions": forms.Textarea(attrs={"rows": 3})}
+                   "exclusions": forms.Textarea(attrs={"rows": 3}), "exhibit": forms.Textarea(attrs={"rows": 4})}
 
     def __init__(self, *a, user=None, **kw):
         super().__init__(*a, **kw)
@@ -160,7 +160,7 @@ def build(request, pk=None):
         if quote:
             init.update(_from_quote(quote))
         form = BuildForm(instance=c, initial=init, user=request.user)
-    return render(request, "billing/contract_build.html", {"form": form, "c": c, "quote": quote,                                                            "services": [(k, n, d.replace("{unlimited}", "Unlimited r")) for k, n, d in T.all_services()], "exclusions": T.EXCLUSIONS},
+    return render(request, "billing/contract_build.html", {"form": form, "c": c, "quote": quote,                                                            "services": [(k, n, d.replace("{unlimited}", "Unlimited r")) for k, n, d in T.all_services()], "exclusions": [x.replace("{project_hours}", Setting.get("legal.project_hours", "") or "4") for x in T.EXCLUSIONS]},
                   status=422 if request.method == "POST" else 200)
 
 
@@ -173,7 +173,8 @@ def _doc_parts(c, title: str) -> list:
 
     from django.utils.safestring import mark_safe
     parts = []
-    for raw in (c.scope, c.terms):
+    pieces = [p for raw in (c.scope, c.terms) for p in re.split(r"\n+(?=## Exhibit [A-Z]:)", raw or "")]  # an exhibit is its own part
+    for raw in pieces:
         if not (raw or "").strip():
             continue
         h = str(legal.to_html(raw))  # already escaped

@@ -311,6 +311,7 @@ class Contract(Record):
     service_notes = models.TextField("Extra services or details", blank=True)
     extra_charges = models.TextField("Other monthly charges", blank=True, help_text="One per line: what it is, then the monthly amount. e.g. VoIP phones (8): 240")
     exclusions = models.TextField("Extra exclusions", blank=True)
+    exhibit = models.TextField("Exhibit A: terms for this client only", blank=True)
     our_signer = models.CharField(max_length=200, blank=True)
     our_title = models.CharField(max_length=200, blank=True)
     our_signed_at = models.DateTimeField(null=True, blank=True, editable=False)
@@ -326,7 +327,7 @@ class Contract(Record):
 
     BUILDER_FIELDS = ["include_msa", "msa", "term_months", "renewal_months", "notice_days", "increase_pct", "users", "user_rate", "workstations",
                       "workstation_rate", "servers", "server_rate", "flat_fee", "setup_fee", "after_hours_rate", "trip_fee", "services", "service_notes", "extra_charges",
-                      "exclusions", "our_signer", "our_title"]
+                      "exclusions", "exhibit", "our_signer", "our_title"]
 
     def __str__(self):
         return self.name

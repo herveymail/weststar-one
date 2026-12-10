@@ -499,3 +499,20 @@ def test_cancelling_early_means_the_rest_of_the_contract_is_due(acct, acme):
     assert "If cancelled early" in acct.get(f"/billing/contract/{c.pk}/").content.decode()
     acct.post("/billing/contract/build/", {"kind": "One-time", "client": acme.pk, "notice_days": "30", "service_notes": "Replace switch", "flat_fee": "1200"})
     assert "the remaining contract amount is due: the full fixed price in Section 2" in Contract.objects.get(type="One-time").scope
+
+
+def test_exhibit_a_carries_what_one_client_gets_that_others_do_not(acct, acme):
+    acct.post("/billing/contract/build/", {**MSP, "client": acme.pk, "exhibit": "No trip charge for onsite visits.\n- Yearly tax software installs are included."})
+    c = Contract.objects.get()
+    assert c.terms.rstrip().endswith("- Yearly tax software installs are included.") and "## Exhibit A: Terms for Acme Dental only" in c.terms
+    assert "Where this Exhibit and the rest of the agreement disagree, this Exhibit applies" in c.terms and "Exhibit" not in c.scope
+    page = acct.get(f"/billing/contract/{c.pk}/").content.decode()
+    assert "<h2>Exhibit A: Terms for Acme Dental only</h2>" in page and "No trip charge for onsite visits." in page
+    assert acct.get(f"/billing/contract/{c.pk}/pdf/").status_code == 200
+    # nothing special → no exhibit; and the standard definitions are in every contract
+    acct.post(f"/billing/contract/{c.pk}/build/", {**MSP, "client": acme.pk, "exhibit": ""})
+    c.refresh_from_db()
+    assert "Exhibit" not in c.terms + c.scope
+    for bit in ("billed in 15-minute increments", "minimum charge of one hour", "any single job we estimate at more than 4 hours", "Minimum standards: every covered system"):
+        assert bit in c.terms + c.scope, bit
+    assert "{" not in c.terms + c.scope

@@ -38,6 +38,7 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 
 ## 5. Fees and payment
 - You will pay the fees shown in each Schedule and on our invoices. Recurring fees are billed in advance; hourly work, projects, hardware and software are billed as delivered or as quoted.
+- Hourly work is billed in {bill_increment}-minute increments. Onsite visits and after-hours work have a minimum charge of {bill_minimum}. Travel time to your site is billed at the hourly rate unless a Schedule includes a trip charge in its place.
 - Invoices are due {net_terms_text}. {late_policy}
 - If an account is referred for collection, you agree to pay the reasonable costs of collecting it, including collection agency fees, court costs and reasonable attorneys' fees, to the extent allowed by law.
 - Tell us in writing (email {billing_email}) about any billing question within {dispute_days} days of the invoice date. Any part of an invoice that is not in question remains due on time.
@@ -162,7 +163,8 @@ The following are outside the monthly fee and, when you ask for them, are quoted
 ## 6. Changes in your environment
 - We review the number of users, devices and locations regularly. When they change, the monthly fee changes with them from the next invoice, at the unit prices in Section 4.
 - Bringing a new user, computer or location onto the service may carry a one-time setup charge, which we will quote first.
-- Systems that do not meet the minimum standards in the Agreement are supported on a best-effort basis, and work on them may be billed hourly, until they are brought up to standard.
+- Minimum standards: every covered system runs an operating system and software still supported by its maker, is properly licensed, is under 7 years old or under warranty, has our security and management tools installed, and is backed up. Networks have a business-grade firewall and a working internet connection.
+- Systems that do not meet the minimum standards are supported on a best-effort basis, and work on them may be billed hourly, until they are brought up to standard. We will tell you which systems these are.
 
 ## 7. Ending this Schedule
 - Either party may end this Schedule as described in the Agreement.
@@ -198,7 +200,7 @@ SERVICE_DEFAULTS = ["help_desk", "monitoring", "security", "email_admin", "netwo
 
 EXCLUSIONS = [
     "Hardware, software, licenses, subscriptions and cloud services (quoted separately).",
-    "Projects, such as new servers, office moves, migrations, new locations, major upgrades and new system roll-outs.",
+    "Projects: work that adds or replaces systems, such as new servers, office moves, migrations, new locations, major upgrades and new system roll-outs, or any single job we estimate at more than {project_hours} hours. Projects are quoted before we start.",
     "Response to and recovery from security incidents, ransomware, data breaches and disasters.",
     "Work on equipment or software that is out of warranty, no longer supported by its maker, or not licensed.",
     "Problems caused by changes made by anyone other than us, by misuse, or by events outside our control.",
@@ -446,4 +448,12 @@ During this Agreement and for {protect_text} after it ends, however it ends, the
 - If part of this Agreement cannot be enforced, the rest stays in effect.
 - The Company may assign this Agreement to a buyer of its business. The Contractor may not assign it.
 - Electronic signatures count as originals.
+"""
+
+
+# Added to the end of an agreement when this client gets something our standard terms do not give.
+EXHIBIT = """## Exhibit A: Terms for {client} only
+This Exhibit is part of the agreement above between {company} and {client}. It lists what we have agreed with {client} that is different from our standard terms. Where this Exhibit and the rest of the agreement disagree, this Exhibit applies. Everything else stays as written.
+
+{items}
 """
