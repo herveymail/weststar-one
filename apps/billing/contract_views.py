@@ -217,6 +217,8 @@ def _summary(c) -> list:
     if c.type == "Managed":
         if c.monthly_rate:
             out.append(("Monthly fee", money(c.monthly_rate)))
+        if c.built and c.term_months:
+            out.append(("If cancelled early", "Rest of the term is due"))
         out.append(("Remote help desk", f"{hours(c.included_hours)} hours a month" if c.included_hours else "Unlimited") if c.built else
                    ("Included hours", f"{hours(c.included_hours)} a month" if c.included_hours else "—"))
         if c.overage_rate:

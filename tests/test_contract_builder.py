@@ -487,3 +487,15 @@ def test_support_hours_are_stated_in_the_clients_own_time_zone(acct, acme):
     for c in (az, t):
         assert "Weststar MSP Arizona" not in c.scope + c.terms and "Weststar MSP Texas" not in c.scope + c.terms
     assert "billed at the hourly rates in your Schedule" in az.terms
+
+
+def test_cancelling_early_means_the_rest_of_the_contract_is_due(acct, acme):
+    acct.post("/billing/contract/build/", {**MSP, "client": acme.pk})
+    c = Contract.objects.get()
+    assert "you owe the remaining contract amount: the monthly fee in Section 4 ($1,540 today) for every month left in the term then running, due in one payment" in c.scope
+    for bit in ("you owe the remaining contract amount: every recurring fee for the rest of the term then running (the initial term or a renewal term)",
+                "The same applies if we end a Schedule because of your breach", "Cancelling does not remove what you owe"):
+        assert bit in c.terms, bit
+    assert "If cancelled early" in acct.get(f"/billing/contract/{c.pk}/").content.decode()
+    acct.post("/billing/contract/build/", {"kind": "One-time", "client": acme.pk, "notice_days": "30", "service_notes": "Replace switch", "flat_fee": "1200"})
+    assert "the remaining contract amount is due: the full fixed price in Section 2" in Contract.objects.get(type="One-time").scope

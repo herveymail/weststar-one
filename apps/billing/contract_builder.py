@@ -246,8 +246,10 @@ def schedule_text(c) -> str:
                          else "this Schedule continues month to month until either party ends it." if not c.term_months
                          else "this Schedule ends at the end of the initial term unless both parties agree in writing to renew it."),
         "increase_line": f"- At each renewal the monthly fee increases by {c.increase_pct.normalize():f}%." if c.increase_pct else "",
-        "early_line": ("If you end this Schedule early without cause, the monthly fees for the rest of the current term become due." if c.term_months
-                       else "Because this Schedule runs month to month, there is no early-termination charge."),
+        "early_line": ("If you cancel this Schedule before the end of its term, you owe the remaining contract amount: the monthly fee in Section 4 "
+                       f"({_money(total)} today) for every month left in the term then running, due in one payment on the cancellation date. "
+                       "The only exception is where you end it because of a material breach by us that we did not fix, as the Agreement describes." if c.term_months
+                       else "Because this Schedule runs month to month, there is no early-termination charge. You pay through the end of the notice period."),
     })
     return re.sub(r"\n{3,}", "\n\n", _fill(T.MSP_SCHEDULE, v)).strip()
 

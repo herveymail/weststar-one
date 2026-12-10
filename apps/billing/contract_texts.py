@@ -50,11 +50,12 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 - Each Schedule has its own term and renewal, stated in that Schedule.
 - Either party may end this Agreement or a Schedule if the other materially breaches it and does not fix the breach within 30 days after written notice (10 days for non-payment).
 - {company_entities_cap} may stop all services and cancel this Agreement and every Schedule immediately, by written notice, if you or your staff are abusive, threatening or harassing toward our people; if you are unwilling to resolve problems we have identified in your systems; or if you do not follow {company}'s policies, including the rules in Section 4. Fees for services provided up to that date remain due.
-- If you end a Schedule early without cause, or we end it because of your breach, the fees for the rest of its current term become due, unless the Schedule says otherwise.
+- If you cancel a Schedule before the end of its term, you owe the remaining contract amount: every recurring fee for the rest of the term then running (the initial term or a renewal term), plus any one-time fees not yet paid. It is due in one payment on the cancellation date. The same applies if we end a Schedule because of your breach.
+- The remaining contract amount is not owed only where you end the Schedule because we materially breached it and did not fix the breach within the time allowed above.
 - Ending this Agreement does not cancel amounts already owed.
 
 ## 7. Cancelling at your request, and moving to another provider
-- We do not accept a cancellation by phone. To cancel, send an email to {cancel_email} with a letter on your company letterhead that gives your account number and the date you want service to end. The rest of this Agreement, including any notice period and fees for the remainder of a term, still applies.
+- We do not accept a cancellation by phone. To cancel, send an email to {cancel_email} with a letter on your company letterhead that gives your account number and the date you want service to end. Cancelling does not remove what you owe: the notice period and the remaining contract amount under Section 6 still apply.
 - {company_entities_or_cap} will start processing your request the same business day we receive it, and we will keep providing service up to the cancellation date.
 - We will release to you all passwords for the equipment and accounts you own. We will also remove our monitoring and management software and our own access, and give you a copy of the records we keep about your environment.
 - If your new IT company needs our help moving things over, that work is billed at {transition_rate} per hour.
@@ -338,7 +339,7 @@ This Agreement is between {company} and {client} for the one-time work described
 
 ## 8. Ending
 - This Agreement starts on {start_text} and ends when the work is finished and paid for.
-- Either party may cancel before the work starts. After it starts, you pay for the time and materials used up to the day you cancel.
+- Either party may cancel before the work starts. If you cancel after it starts, the remaining contract amount is due: the full fixed price in Section 2, or for hourly work the time and materials used up to the day you cancel.
 - This Agreement is governed by the laws of the State of {state}. Any dispute will be heard in {county} County, {state}.
 """
 
