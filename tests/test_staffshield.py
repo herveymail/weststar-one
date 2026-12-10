@@ -39,6 +39,7 @@ class FakeStaffShield:
         sign_path = path.split("?", 1)[0]
         canon = f"{method}\n{sign_path}\n{headers['X-Timestamp']}\n{hashlib.sha256(body).hexdigest()}"
         assert headers["X-Key-Id"] == "wtk_abc"
+        assert not headers.get("User-Agent", "").startswith("Python-urllib")   # Cloudflare blocks that one
         assert hmac.compare_digest(headers["X-Signature"], hmac.new(b"s3cret", canon.encode(), hashlib.sha256).hexdigest())
         b = json.loads(body) if body else None
         self.calls.append((method, sign_path, b))

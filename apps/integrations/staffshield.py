@@ -26,6 +26,7 @@ from django.utils import timezone
 from apps.core.models import Setting
 
 REF = "wone:"
+USER_AGENT = "WeststarONE-StaffShield/1.0 (+https://weststarmsp.com)"
 ADMIN_ROLES = ("admin", "manager")
 HELPDESK_ROLES = ("help_desk", "tech")
 
@@ -112,7 +113,10 @@ def api(method: str, path: str, payload: dict | None = None, c: dict | None = No
     canonical = f"{method}\n{sign_path}\n{ts}\n{hashlib.sha256(body).hexdigest()}"
     sig = hmac.new(c["secret"].encode(), canonical.encode(), hashlib.sha256).hexdigest()
     code, data = _http(method, c["url"] + full, body, {"X-Key-Id": c["key_id"], "X-Timestamp": ts, "X-Signature": sig,
-                                                       "Content-Type": "application/json", "Accept": "application/json"})
+                                                       "Content-Type": "application/json", "Accept": "application/json",
+                                                       # Cloudflare's Browser Integrity Check blocks Python's default
+                                                       # "Python-urllib" user agent (error 1010), so say who we are.
+                                                       "User-Agent": USER_AGENT})
     if code >= 400 or not isinstance(data, dict):
         msg = (data.get("error") or {}).get("message") if isinstance(data, dict) and isinstance(data.get("error"), dict) else None
         raise StaffShieldError(f"StaffShield said {code}: {msg or str(data)[:200]}")
