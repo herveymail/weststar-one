@@ -17,7 +17,6 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 
 ## 2. Our services
 - We will perform the services in a professional and workmanlike manner, using people with the skills the work requires.
-- If our work does not meet that standard, tell us within 30 days of the work and we will do it again at no charge.
 - We may use subcontractors and third-party tools to deliver the services. We remain responsible for work performed by our subcontractors.
 - Response and resolution times in a Schedule are targets, not guarantees, unless the Schedule says otherwise.
 
@@ -50,7 +49,8 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 ## 6. Term and ending this Agreement
 - This Agreement starts on the Effective Date and continues until every Schedule has ended and either party ends this Agreement with {notice_days} days' written notice.
 - Each Schedule has its own term and renewal, stated in that Schedule.
-- Either party may end this Agreement or a Schedule if the other materially breaches it and does not fix the breach within 30 days after written notice (10 days for non-payment).
+- If either party believes the other has breached this Agreement or a Schedule, it must tell the other in writing by certified mail, return receipt requested, saying what the breach is. The other party then has 30 days from the day it receives the notice to fix it. This applies to you and to {company} in the same way.
+- A party may end this Agreement or a Schedule for breach, or bring a claim over it, only after giving that notice and only if the breach has not been fixed within the 30 days.
 - {company_entities_cap} may stop all services and cancel this Agreement and every Schedule immediately, by written notice, if you or your staff are abusive, threatening or harassing toward our people; if you are unwilling to resolve problems we have identified in your systems; or if you do not follow {company}'s policies, including the rules in Section 4. Fees for services provided up to that date remain due.
 - If you cancel a Schedule before the end of its term, you owe the remaining contract amount: every recurring fee for the rest of the term then running (the initial term or a renewal term), plus any one-time fees not yet paid. It is due in one payment on the cancellation date. The same applies if we end a Schedule because of your breach.
 - The remaining contract amount is not owed only where you end the Schedule because we materially breached it and did not fix the breach within the time allowed above.
@@ -80,7 +80,7 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 - This protection does not cover our own work. {company} remains responsible for doing the services properly, and the paragraph above does not apply to the extent an incident was caused by our mistake or by our not doing what this Agreement requires.
 - No security measure can prevent every attack. We do not guarantee that your systems will be free of viruses, ransomware, intrusion, data loss or downtime. We are not liable for a security incident that happens even though we did what this Agreement requires.
 - Unless a Schedule includes a managed backup service, you are responsible for backing up your data. Where we do manage backups, we monitor them and act on failures, but we cannot guarantee that every file can be restored.
-- Responding to and recovering from a security incident, a disaster, or a problem caused by something outside the covered services is not included in recurring fees and is billed at the hourly rates in your Schedule, or at our standard rates if your Schedule has none. This does not apply to an incident caused by our mistake.
+- Responding to and recovering from a security incident, a disaster, or a problem caused by something outside the covered services is not included in recurring fees and is billed at the hourly rates in your Schedule, or at our standard rates if your Schedule has none.
 - Your data remains yours. We access it only as needed to provide the services.
 - If you are a tax, accounting or other financial firm covered by the FTC Safeguards Rule, the parties will sign a separate Information Security Agreement that covers your clients' information.
 - If you are subject to HIPAA or similar rules and we may have access to protected information, the parties will sign a separate Business Associate Agreement. Meeting the regulatory requirements that apply to your business remains your responsibility.
@@ -123,7 +123,7 @@ Neither party is responsible for a delay or failure caused by events beyond its 
 We are an independent contractor. Nothing in this Agreement creates a partnership, joint venture or employment relationship between the parties.
 
 ## 19. Notices
-Notices under this Agreement must be in writing and sent by email to the other party's primary business contact, with a copy by mail for a notice of breach or termination. Our address for notices is {company_address}; email {support_email}. A notice to cancel goes to the address in Section 7.
+Notices under this Agreement must be in writing and sent by email to the other party's primary business contact, with a copy by mail for a notice of termination. A notice of breach must be sent by certified mail, return receipt requested, as Section 6 requires: to us at the address below, and to you at your address on this Agreement. Our address for notices is {company_address}; email {support_email}. A notice to cancel goes to the address in Section 7.
 
 ## 20. Governing law and disputes
 - This Agreement is governed by the laws of the State of {state}, without regard to its conflict-of-law rules.

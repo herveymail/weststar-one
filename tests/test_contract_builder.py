@@ -630,7 +630,10 @@ def test_fixes_from_reviewing_a_sent_contract(acct, db):
     assert "$667.50" not in c.terms and "our standard hourly rate ($175 per hour at the time of this Agreement)" in c.terms
     assert "listed in this Schedule, monitored" not in c.scope and "Backup of the servers counted in Section 4" in c.scope
     assert "quote the extra storage before adding it" in c.scope
-    for bit in ("we will do it again at no charge", "separate Information Security Agreement that covers your clients' information",
+    assert "again at no charge" not in c.terms and "caused by our mistake." not in c.terms.split("## 10.")[0].split("Responding to and recovering")[1]
+    for bit in ("by certified mail, return receipt requested, saying what the breach is", "has 30 days from the day it receives the notice to fix it. This applies to you and to Weststar MSP in the same way",
+                "only after giving that notice and only if the breach has not been fixed within the 30 days", "A notice of breach must be sent by certified mail",
+                "separate Information Security Agreement that covers your clients' information",
                 "for as long as we hold or can reach the information", "ask us at any time for administrator access",
-                "give you a copy of your backed-up data in a standard format", "This does not apply to an incident caused by our mistake."):
+                "give you a copy of your backed-up data in a standard format"):
         assert bit in c.terms, bit
