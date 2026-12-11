@@ -64,7 +64,7 @@ def values(client=None, key: str = "") -> dict:
     handbook = Setting.get("legal.handbook_url", "")
     return {
         "company": company, "company_upper": company.upper(), "state": state, "county": county,
-        "company_address": (Setting.get("company.address", "") or "").replace("\n", ", "),
+        "company_address": ", ".join(ln.strip(" ,") for ln in (Setting.get("company.address", "") or "").splitlines() if ln.strip(" ,")),
         "company_phone": Setting.get("company.phone", ""), "support_email": Setting.get("company.email", "") or Setting.get("email.support_address", ""),
         "billing_email": Setting.get("company.billing_email", "") or Setting.get("company.email", ""),
         "late_policy": late, "dispute_days": Setting.get("legal.dispute_days", "") or "10", "suspend_days": Setting.get("legal.suspend_days", "") or "30",

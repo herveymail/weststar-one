@@ -17,6 +17,7 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 
 ## 2. Our services
 - We will perform the services in a professional and workmanlike manner, using people with the skills the work requires.
+- If our work does not meet that standard, tell us within 30 days of the work and we will do it again at no charge.
 - We may use subcontractors and third-party tools to deliver the services. We remain responsible for work performed by our subcontractors.
 - Response and resolution times in a Schedule are targets, not guarantees, unless the Schedule says otherwise.
 
@@ -59,6 +60,7 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 - We do not accept a cancellation by phone. To cancel, send an email to {cancel_email} with a letter on your company letterhead that gives your account number and the date you want service to end. Cancelling does not remove what you owe: the notice period and the remaining contract amount under Section 6 still apply.
 - {company_entities_or_cap} will start processing your request the same business day we receive it, and we will keep providing service up to the cancellation date.
 - We will release to you all passwords for the equipment and accounts you own. We will also remove our monitoring and management software and our own access, and give you a copy of the records we keep about your environment.
+- If we manage your backups, ask us before the cancellation date and we will give you a copy of your backed-up data in a standard format. Backups we hold are deleted 30 days after the cancellation date.
 - If your new IT company needs our help moving things over, that work is billed at {transition_rate} per hour.
 - If your new IT company is not ready to take over by the cancellation date and you ask us to keep supporting you, you agree to pay {post_cancel_rate} for any IT support we provide after that date. That work is billed as off-contract work.
 - We cannot call your new IT company and speak for you. You need to be on the call with us as a three-way call.
@@ -78,17 +80,19 @@ This Master Services Agreement (the "Agreement") is between {company} ("{company
 - This protection does not cover our own work. {company} remains responsible for doing the services properly, and the paragraph above does not apply to the extent an incident was caused by our mistake or by our not doing what this Agreement requires.
 - No security measure can prevent every attack. We do not guarantee that your systems will be free of viruses, ransomware, intrusion, data loss or downtime. We are not liable for a security incident that happens even though we did what this Agreement requires.
 - Unless a Schedule includes a managed backup service, you are responsible for backing up your data. Where we do manage backups, we monitor them and act on failures, but we cannot guarantee that every file can be restored.
-- Responding to and recovering from a security incident, a disaster, or a problem caused by something outside the covered services is not included in recurring fees and is billed at the hourly rates in your Schedule, or at our standard rates if your Schedule has none.
+- Responding to and recovering from a security incident, a disaster, or a problem caused by something outside the covered services is not included in recurring fees and is billed at the hourly rates in your Schedule, or at our standard rates if your Schedule has none. This does not apply to an incident caused by our mistake.
 - Your data remains yours. We access it only as needed to provide the services.
+- If you are a tax, accounting or other financial firm covered by the FTC Safeguards Rule, the parties will sign a separate Information Security Agreement that covers your clients' information.
 - If you are subject to HIPAA or similar rules and we may have access to protected information, the parties will sign a separate Business Associate Agreement. Meeting the regulatory requirements that apply to your business remains your responsibility.
 
 ## 10. Confidentiality
 - Each party will keep the other's non-public business, technical and financial information confidential, use it only to perform this Agreement, and protect it with at least reasonable care.
 - This does not apply to information that is public, was already known, is independently developed, or must be disclosed by law (after notice to the other party where allowed).
-- These duties continue for three years after this Agreement ends, and for as long as the information remains a trade secret.
+- These duties continue for three years after this Agreement ends. For trade secrets, passwords and access credentials, and the personal or financial information of your clients, staff or patients, they continue for as long as we hold or can reach the information.
 
 ## 11. Ownership
 - You own your data and the systems and licenses you pay for.
+- The accounts, domain names and systems you pay for are yours. Your primary contact may ask us at any time for administrator access to them, and we will give it.
 - We own our tools, scripts, methods, documentation templates and know-how, including improvements made while serving you. You may use the documentation we prepare about your environment for your own internal purposes.
 
 ## 12. Our people
@@ -167,6 +171,7 @@ The following are outside the monthly fee and, when you ask for them, are quoted
 ## 6. Changes in your environment
 - We review the number of users, devices and locations regularly. When they change, the monthly fee changes with them from the next invoice, at the unit prices in Section 4.
 - Bringing a new user, computer or location onto the service may carry a one-time setup charge, which we will quote first.
+- If your backups need more storage than the amount in Section 4, we will tell you and quote the extra storage before adding it.
 - Minimum standards: every covered system runs an operating system and software still supported by its maker, is properly licensed, is under 7 years old or under warranty, has our security and management tools installed, and is backed up. Networks have a business-grade firewall and a working internet connection.
 - Systems that do not meet the minimum standards are supported on a best-effort basis, and work on them may be billed hourly, until they are brought up to standard. We will tell you which systems these are.
 
@@ -182,7 +187,7 @@ SERVICES = [
     ("onsite", "Onsite support", "Onsite visits to your covered locations when a problem cannot be fixed remotely."),
     ("monitoring", "Monitoring and patching", "24/7 monitoring of covered computers and servers, with operating system and common application updates applied on a regular schedule."),
     ("security", "Endpoint security", "Managed antivirus / endpoint protection on covered computers and servers, with alerts reviewed and acted on."),
-    ("backup", "Managed backup", "Backup of the servers and data listed in this Schedule, monitored daily, with failed backups investigated and test restores performed periodically."),
+    ("backup", "Managed backup", "Backup of the servers counted in Section 4 and the data on them, up to the storage amount in Section 4, monitored daily, with failed backups investigated and test restores performed periodically."),
     ("email_admin", "Microsoft 365 / Google Workspace administration", "Adding, changing and removing user accounts, mailboxes, licenses, groups and security settings in your tenant."),
     ("network", "Network management", "Management of your firewall, switches and Wi-Fi: configuration, firmware updates and troubleshooting."),
     ("vendor", "Vendor management", "We deal with your internet, phone, printer and line-of-business software vendors on your behalf for support issues."),
@@ -191,7 +196,7 @@ SERVICES = [
     ("documentation", "Documentation and inventory", "An up-to-date record of your network, devices, accounts and licenses, available to you on request."),
     ("reviews", "Technology reviews", "A regular review meeting covering the health of your systems, recurring issues, upcoming renewals and budget planning."),
     ("after_hours", "After-hours emergency support", "Emergency support outside support hours for issues that stop your business from operating."),
-    ("backup_server", "Backup server", "A backup server (onsite, cloud or both) that we provide and manage for the systems listed in this Schedule, with copies kept offsite, daily monitoring and periodic test restores."),
+    ("backup_server", "Backup server", "A backup server (onsite, cloud or both) that we provide and manage for the servers counted in Section 4, with copies kept offsite, daily monitoring and periodic test restores."),
     ("cyber", "Cybersecurity", "Layered security for your network and accounts: managed firewall protection, web and DNS filtering, multi-factor sign-in, security alert review and regular vulnerability checks, with recommendations reported to you."),
     ("email_security", "Email security", "Spam, phishing and malware filtering for your mailboxes, with quarantine review and help with suspicious messages."),
     ("voip", "VoIP phone system", "A hosted phone system: phones, numbers, call routing, voicemail and auto-attendant, with changes and support included. Phone service depends on your internet connection and power, and you must keep the address for each phone current for 911 calls."),

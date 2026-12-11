@@ -486,7 +486,7 @@ def test_support_hours_are_stated_in_the_clients_own_time_zone(acct, acme):
     acct.post("/billing/contract/build/", {**MSP, "client": tx.pk})
     t = Contract.objects.get(client=tx)
     assert "Mountain time, excluding public holidays" in t.scope and "Arizona time" not in t.scope
-    assert builder.client_tz(Client(state="TX", city="Dallas")) == "America/Chicago" and builder.client_tz(Client(state="AZ", hours_timezone="America/Denver")) == "America/Denver"
+    assert builder.client_tz(Client(state="TX", city="Dallas")) == "America/Chicago" and builder.client_tz(Client(state="AZ", hours_timezone="America/Denver")) == "America/Phoenix"
     for c in (az, t):
         assert "Weststar MSP Arizona" not in c.scope + c.terms and "Weststar MSP Texas" not in c.scope + c.terms
     assert "billed at the hourly rates in your Schedule" in az.terms
@@ -611,3 +611,26 @@ def test_old_hold_harmless_wording_is_replaced_where_an_update_would_not_reach(a
     assert "You will hold {company} harmless" in m.fix(old.replace("hold Weststar MSP harmless", "hold {company_entities_cap} harmless"))
     acct.post("/billing/contract/build/", {**MSP, "client": acme.pk})
     assert "fullest extent the law allows, you will hold" not in Contract.objects.get().terms
+
+
+def test_fixes_from_reviewing_a_sent_contract(acct, db):
+    """Found by reading a real agreement: hours with no days or the wrong zone, a split address, the wrong post-cancel rate,
+    a backup line pointing at a list that isn't there, and terms a tax firm needs."""
+    from apps.crm.models import Client
+    Setting.put("helpdesk.open", "")   # hours only typed as free text in Company profile, with no days
+    Setting.put("company.hours", "7:30AM - 5:00PM ")
+    Setting.put("company.address", "221 North Kansas Ste 700 \nEl Paso, Texas 79901")
+    Setting.put("billing.hourly_rate", "175")
+    shop = Client.objects.create(name="Corner Tax Shop", hourly_rate=D("667.50"))   # no state or address on the client
+    acct.post("/billing/contract/build/", {**MSP, "client": shop.pk, "services": ["help_desk", "backup", "backup_server"]})
+    c = Contract.objects.get(client=shop)
+    assert "Support hours: Monday to Friday, 7:30 AM - 5:00 PM, Arizona time, excluding public holidays." in c.scope   # same state as the governing law
+    assert "governed by the laws of the State of Arizona" in c.terms
+    assert "221 North Kansas Ste 700, El Paso, Texas 79901; email" in c.terms
+    assert "$667.50" not in c.terms and "our standard hourly rate ($175 per hour at the time of this Agreement)" in c.terms
+    assert "listed in this Schedule, monitored" not in c.scope and "Backup of the servers counted in Section 4" in c.scope
+    assert "quote the extra storage before adding it" in c.scope
+    for bit in ("we will do it again at no charge", "separate Information Security Agreement that covers your clients' information",
+                "for as long as we hold or can reach the information", "ask us at any time for administrator access",
+                "give you a copy of your backed-up data in a standard format", "This does not apply to an incident caused by our mistake."):
+        assert bit in c.terms, bit

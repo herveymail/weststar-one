@@ -110,7 +110,7 @@ def _post_cancel_rate(c) -> str:
     special = (Setting.get("legal.post_cancel_rate", "") or "").strip()
     if special:
         return f"{_money(special)} per hour"
-    normal = (c.client.hourly_rate if c.client_id and c.client.hourly_rate else None) or (Setting.get("billing.hourly_rate", "") or "").strip()
+    normal = (Setting.get("billing.hourly_rate", "") or "").strip()   # our off-contract rate, not this client's contract rate
     try:
         return f"our standard hourly rate ({_money(normal)} per hour at the time of this Agreement)" if normal and Decimal(normal) > 0 else "our standard hourly rate in effect at the time"
     except Exception:  # noqa: BLE001 — a mistyped rate in Settings
@@ -127,18 +127,19 @@ def client_tz(client) -> str:
     from django.conf import settings
     if client is None:
         return settings.TIME_ZONE
+    state, city = (client.state or "").strip().upper().rstrip("."), (client.city or "").lower()
+    if state in ("AZ", "ARIZONA"):   # certain, whatever zone was saved on the client
+        return "America/Phoenix"
     if client.hours_timezone:
         return client.hours_timezone
-    state, city = (client.state or "").strip().upper().rstrip("."), (client.city or "").lower()
-    if state in ("AZ", "ARIZONA"):
-        return "America/Phoenix"
     if state in ("TX", "TEXAS"):
         return "America/Denver" if "el paso" in city or not city else "America/Chicago"
     if state in ("NM", "NEW MEXICO", "CO", "COLORADO", "UT", "UTAH"):
         return "America/Denver"
     if state in ("CA", "CALIFORNIA", "NV", "NEVADA"):
         return "America/Los_Angeles"
-    return settings.TIME_ZONE
+    # No state on the client: follow the state whose law governs the agreement, so the two never disagree.
+    return "America/Denver" if legal.jurisdiction(client)[0] == "Texas" else "America/Phoenix"
 
 
 def base_values(c) -> dict:
@@ -193,7 +194,10 @@ def _msa_line(c, v) -> str:
 def _support_lines(v, managed: bool, after_hours_included=False, after_hours_rate=None, client=None) -> list[str]:
     from apps.helpdesk import hours as H
     from apps.helpdesk import services as hd
-    office = H.office_label().replace(" · ", ", ").replace("Mon–Fri", "Monday to Friday")
+    office = " ".join(H.office_label().replace(" · ", ", ").replace("Mon–Fri", "Monday to Friday").split()).strip(" ,.")
+    office = re.sub(r"(\d)\s*([AaPp])\.?[Mm]\.?", lambda m: f"{m.group(1)} {m.group(2).upper()}M", office)   # "7:30AM" → "7:30 AM"
+    if office and not re.search(r"mon|tue|wed|thu|fri|sat|sun|day|24", office, re.I):
+        office = f"Monday to Friday, {office}"   # hours typed without days in Company profile
     tz = client_tz(client)
     zone = TZ_NAMES.get(tz, "")
     same = " Arizona does not change its clocks, so these hours are the same all year." if tz == "America/Phoenix" else ""
