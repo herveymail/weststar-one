@@ -61,6 +61,14 @@ class FakeStaffShield:
             c.update(b)
             self._rekey()
             return 200, {"data": c}
+        if method == "GET" and sign_path.endswith("/enrollments") and "/clients/" in sign_path:
+            return 200, {"data": list(getattr(self, "rosters", []))}
+        if method == "GET" and sign_path == "/api/v1/courses":
+            return 200, {"data": [{"key": "security_essentials", "name": "Security Essentials", "minutes": 30}]}
+        if method == "POST" and sign_path.endswith("/learners"):
+            return 201, {"data": {"learners": [{"id": i, "email": p["email"], "created": p["email"] != "old@acme.test"} for i, p in enumerate(b["learners"])], "invalid": []}}
+        if method == "POST" and sign_path.endswith("/enrollments"):
+            return 201, {"data": {"id": 55, "learners": [{"id": i, **p} for i, p in enumerate(b["learners"])]}}
         if sign_path == "/api/v1/clients/summary":
             return 200, {"data": [{"id": c["id"], "external_ref": ref, "status": c["status"], "seats": self.seats.get(ref, 0), "learners": 4,
                                    "completed": 3, "not_finished": 1, "next_due": "2027-01-09", "certificates_12mo": 3}
@@ -246,3 +254,72 @@ def test_sure_matches_link_themselves_and_close_names_wait(connected):
     assert out["linked"] == 1
     assert connected.clients[f"wone:{a.pk}"]["name"] == "Sunrise Dental Group"     # Weststar ONE's name sent over
     assert not StaffShieldLink.objects.filter(client=b).exists()                     # close name waits for a person
+
+
+def test_contacts_are_sent_to_staffshield_as_trainees(connected, fake, client, admin):
+    signed_in(client, admin)
+    from apps.crm.models import Client, Contact
+    acme = Client.objects.create(name="Acme Dental", status="Active")
+    for n, e in (("Dana Lee", "dana@acme.test"), ("Old Timer", "old@acme.test"), ("No Email", "")):
+        Contact.objects.create(client=acme, name=n, email=e)
+    client.post(f"/clients/{acme.pk}/staffshield/", {"action": "add"})
+    ids = {c.name: c.pk for c in Contact.objects.filter(client=acme)}
+    # nothing running yet → pick a course and it starts one
+    page = client.get(f"/clients/{acme.pk}/staffshield/people/").content.decode()
+    assert "Dana Lee" in page and "No Email" not in page and "Security Essentials" in page and "has no training running yet" in page
+    r = client.post(f"/clients/{acme.pk}/staffshield/people/", {"contact": [ids["Dana Lee"]], "course": ["security_essentials"], "send_emails": "1"}, follow=True)
+    made = next(b for m, p, b in fake.calls if m == "POST" and p.endswith("/enrollments"))
+    assert made == {"courses": ["security_essentials"], "learners": [{"name": "Dana Lee", "email": "dana@acme.test"}], "send_learner_emails": True, "send_manager_email": False}
+    assert "1 added to StaffShield training" in r.content.decode()
+    # a training is running → added to it; someone already there isn't counted twice
+    fake.rosters = [{"id": 55, "course_names": "Security Essentials", "due_date": "2027-03-01", "stats": {"learners": 1}}]
+    assert "due 2027-03-01" in client.get(f"/clients/{acme.pk}/staffshield/people/").content.decode()
+    r = client.post(f"/clients/{acme.pk}/staffshield/people/", {"contact": [ids["Dana Lee"], ids["Old Timer"]], "roster": "55"}, follow=True)
+    sent = next(b for m, p, b in reversed(fake.calls) if m == "POST" and p == "/api/v1/enrollments/55/learners")
+    assert [x["email"] for x in sent["learners"]] == ["dana@acme.test", "old@acme.test"] and sent["send_emails"] is False
+    assert "1 added to StaffShield training, 1 already on it" in r.content.decode()
+
+
+def test_training_on_a_contract_and_a_training_only_contract(connected, fake, client, admin):
+    signed_in(client, admin)
+    from decimal import Decimal as D
+
+    from apps.billing import contract_builder as builder
+    from apps.billing.models import Contract
+    from apps.crm.models import Client
+    from apps.integrations.models import StaffShieldLink
+    Setting.put("staffshield.seat_price", "4.00")
+    acme = Client.objects.create(name="Acme Dental", status="Active")
+    base = {"kind": "Managed", "client": acme.pk, "term_months": "12", "notice_days": "60", "include_msa": "on", "services": ["help_desk"],
+            "users": "5", "user_rate": "100", "our_signer": "Casey", "our_title": "Owner"}
+    client.post("/billing/contract/build/", {**base, "training": "on", "training_rate": "6.50"})
+    c = Contract.objects.get(type="Managed")
+    assert "StaffShield security awareness training: $6.50 per trainee, per month, on top of the monthly fee" in c.scope and c.monthly_rate == D("500")
+    Contract.objects.filter(pk=c.pk).update(status="Active")
+    assert "Put the client on StaffShield training at $6.50 per trainee a month" in client.get(f"/billing/contract/{c.pk}/").content.decode()
+    r = client.post(f"/billing/contract/{c.pk}/billing/", follow=True)
+    link = StaffShieldLink.objects.get(client=acme)
+    assert link.enabled and link.seat_price == D("6.50") and f"wone:{acme.pk}" in fake.clients and "client put on StaffShield training" in r.content.decode()
+    link.seats = 10
+    link.save()
+    assert ss.invoice_line(link)["rate"] == D("6.50")   # this client's price, not the standard $4
+    assert "Put the client on StaffShield" not in client.get(f"/billing/contract/{c.pk}/").content.decode()
+
+    # training by itself, at the standard price
+    solo = Client.objects.create(name="Solo Law", status="Active")
+    client.post("/billing/contract/build/", {"kind": "Training", "client": solo.pk, "term_months": "12", "auto_renew": "on", "notice_days": "30"})
+    t = Contract.objects.get(type="Training")
+    assert t.name == "Security Awareness Training Agreement — Solo Law" and t.training and builder.training_rate(t) == D("4.00")
+    for bit in ("## Security Awareness Training Agreement", "$4 per trainee, per month.", "Initial term: 1 year (12 months).",
+                "$4 for each trainee on your roster on the cancellation date, for every month left in the term", "limited to the fees you paid us under it"):
+        assert bit in t.scope, bit
+    assert "{" not in t.scope
+    page = client.get(f"/billing/contract/{t.pk}/").content.decode()
+    assert "per trainee a month" in page and "People on the training roster" in page
+    Contract.objects.filter(pk=t.pk).update(status="Active")
+    client.post(f"/billing/contract/{t.pk}/billing/")
+    assert StaffShieldLink.objects.get(client=solo).seat_price == D("4.00")
+    # no price anywhere → the form asks for one
+    Setting.put("staffshield.seat_price", "0")
+    r = client.post("/billing/contract/build/", {"kind": "Training", "client": solo.pk, "notice_days": "30"})
+    assert r.status_code == 422 and "Type the price per trainee" in r.content.decode()

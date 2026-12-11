@@ -110,6 +110,7 @@ class StaffShieldLink(models.Model):
     next_due = models.DateField(null=True, blank=True)
     certificates_12mo = models.PositiveIntegerField(default=0)
     totals_at = models.DateTimeField(null=True, blank=True)
+    seat_price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)   # this client's own price per trainee (from its contract); blank = the standard price
     billed_month = models.CharField(max_length=7, blank=True, default="")   # YYYY-MM of the last invoice that billed seats
 
     def __str__(self):

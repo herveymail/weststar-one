@@ -76,8 +76,13 @@ def seat_price() -> Decimal:
         return Decimal("0")
 
 
-def billing_on() -> bool:
-    return Setting.get("staffshield.billing", "true") == "true" and seat_price() > 0
+def price_for(link) -> Decimal:
+    """What this client pays per trainee a month: its own price when its contract set one, else the standard price."""
+    return link.seat_price if link is not None and link.seat_price is not None else seat_price()
+
+
+def billing_on(link=None) -> bool:
+    return Setting.get("staffshield.billing", "true") == "true" and price_for(link) > 0
 
 
 def line_text() -> str:
@@ -410,9 +415,9 @@ MONTHS = {"Month": 1, "Quarter": 3, "Year": 12}
 
 def invoice_line(link, months: int = 1) -> dict | None:
     """{description, qty, rate} for this client's seats, or None when there's nothing to bill."""
-    if not billing_on() or not link.enabled or link.seats <= 0 or not wanted_active(link.client):
+    if not billing_on(link) or not link.enabled or link.seats <= 0 or not wanted_active(link.client):
         return None
-    rate = (seat_price() * months).quantize(Decimal("0.01"))
+    rate = (price_for(link) * months).quantize(Decimal("0.01"))
     period = "" if months == 1 else f" ({months} months)"
     return {"description": f"{line_text()}{period}: {link.seats} trainee{'s' if link.seats != 1 else ''}", "qty": link.seats, "rate": rate}
 
@@ -443,7 +448,7 @@ def monthly_invoices() -> dict:
     from .models import StaffShieldLink
     today = timezone.localdate()
     month = today.strftime("%Y-%m")
-    if not configured() or not billing_on() or today.day > 5:
+    if not configured() or Setting.get("staffshield.billing", "true") != "true" or today.day > 5:
         return {"created": 0}
     created = 0
     for link in StaffShieldLink.objects.filter(enabled=True).exclude(billed_month=month).select_related("client"):
@@ -462,3 +467,44 @@ def monthly_invoices() -> dict:
             link.save(update_fields=["billed_month"])
         created += 1
     return {"created": created}
+
+
+# ── trainees: a client's contacts sent to StaffShield as people to train ──
+def _rows(d) -> list:
+    return d.get("data") if isinstance(d.get("data"), list) else []
+
+
+def open_enrollments(link) -> list[dict]:
+    """The client's open training rosters in StaffShield: [{id, courses, due_date, learners}]."""
+    out = []
+    for e in _rows(api("GET", f"/clients/{link.ss_client_id}/enrollments?status=active&per_page=50")):
+        stats = e.get("stats") if isinstance(e.get("stats"), dict) else {}
+        out.append({"id": e.get("id"), "courses": e.get("course_names") or ", ".join(e.get("courses") or []), "due_date": e.get("due_date") or "",
+                    "learners": stats.get("learners", "")})
+    return out
+
+
+def courses() -> list[dict]:
+    return [{"key": c.get("key"), "name": c.get("name") or c.get("key"), "minutes": c.get("minutes")} for c in _rows(api("GET", "/courses")) if c.get("key")]
+
+
+def add_trainees(link, people: list[dict], send_emails=False, enrollment_id=None, course_keys=None, due_date="") -> dict:
+    """Send people ({name, email}) to StaffShield as trainees: onto an open roster, or onto a new one for the picked courses.
+    Returns {"added": n, "already": n, "invalid": [...]}. Names and emails are not kept here afterwards."""
+    if not people:
+        raise StaffShieldError("Tick at least one person.")
+    if enrollment_id:
+        d = api("POST", f"/enrollments/{int(enrollment_id)}/learners", {"learners": people, "send_emails": bool(send_emails)}).get("data") or {}
+        rows = d.get("learners") or []
+        added = sum(1 for r in rows if r.get("created"))
+        out = {"added": added, "already": len(rows) - added, "invalid": d.get("invalid") or []}
+    else:
+        if not course_keys:
+            raise StaffShieldError("Pick at least one course for the new training.")
+        body = {"courses": list(course_keys), "learners": people, "send_learner_emails": bool(send_emails), "send_manager_email": False}
+        if due_date:
+            body["due_date"] = due_date
+        d = api("POST", f"/clients/{link.ss_client_id}/enrollments", body).get("data") or {}
+        out = {"added": len(d.get("learners") or []), "already": 0, "invalid": []}
+    pull_totals()
+    return out

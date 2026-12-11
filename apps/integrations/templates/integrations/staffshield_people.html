@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load ws %}
+{% block title %}Add trainees · {{ c.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="small" href="/clients/{{ c.pk }}/?tab=Training">‹ {{ c.name }} · Training</a><h1>Add contacts to StaffShield training</h1>
+  <p class="muted" style="margin:2px 0 0">Tick the people at {{ c.name }} who should take the training. Each one becomes a billed trainee{% if price %} at ${{ price }} a month{% endif %}. They have {{ seats }} trainee{{ seats|pluralize }} now.</p></div></div>
+<form method="post" class="stack" style="gap:14px;max-width:860px">{% csrf_token %}
+  <section class="card pad stack" style="gap:8px"><h2>Who</h2>
+    {% for p in contacts %}<label class="check"><input type="checkbox" name="contact" value="{{ p.pk }}"><span><b>{{ p.name|default:p.email }}</b> <span class="muted">· {{ p.email }}{% if p.title %} · {{ p.title }}{% endif %}</span></span></label>
+    {% empty %}<p class="muted" style="margin:0">No contacts with an email address. Add them on the client's Contacts tab first.</p>{% endfor %}
+    <p class="small muted" style="margin:0">Only contacts with an email address are listed. Someone already on the training is not added twice.</p>
+  </section>
+  <section class="card pad stack" style="gap:8px"><h2>Which training</h2>
+    {% for r in rosters %}<label class="check"><input type="radio" name="roster" value="{{ r.id }}"{% if forloop.first %} checked{% endif %}><span><b>{{ r.courses|default:"Open training" }}</b>{% if r.due_date %} <span class="muted">· due {{ r.due_date }}</span>{% endif %}{% if r.learners != "" %} <span class="muted">· {{ r.learners }} people</span>{% endif %}</span></label>{% endfor %}
+    {% if rosters %}<p class="small muted" style="margin:0">They are added to the training that is already running. To start a different course, open StaffShield.</p>
+    {% else %}<p style="margin:0">{{ c.name }} has no training running yet, so this starts one. Pick the course or courses:</p>
+      {% for k in courses %}<label class="check"><input type="checkbox" name="course" value="{{ k.key }}"><span>{{ k.name }}{% if k.minutes %} <span class="muted">· about {{ k.minutes }} min</span>{% endif %}</span></label>{% endfor %}
+      <div class="field" style="max-width:220px"><label for="ss-due">Finish by (optional)</label><input id="ss-due" type="date" name="due_date" class="input"></div>{% endif %}
+    <label class="check"><input type="checkbox" name="send_emails" value="1" checked><span>Email each person their training link now</span></label>
+  </section>
+  <div class="row" style="gap:8px"><button class="btn primary"{% if not contacts %} disabled{% endif %}>Add to training</button><a class="btn" href="/clients/{{ c.pk }}/?tab=Training">Cancel</a></div>
+</form>
+{% endblock %}

@@ -253,6 +253,9 @@ def schedule_text(c) -> str:
         pr.append(f"- Standard monthly fee: {_money(list_total(c))}.")
         pr.append(f"- {discount_label(c)}, which is {_money(off)} less each month for as long as this Schedule is in effect.")
     pr.append(f"- Monthly fee{' after the discount' if off else ''}: {_money(total)}, billed in advance each month.")
+    if c.training:
+        pr.append(f"- StaffShield security awareness training: {_money(training_rate(c))} per trainee, per month, on top of the monthly fee. "
+                  "Each month we bill for the number of your staff on the training roster; adding or removing people changes the next invoice.")
     if c.setup_fee:
         pr.append(f"- One-time onboarding fee: {_money(c.setup_fee)}, due when this Schedule is signed.")
     if c.included_hours:
@@ -360,6 +363,41 @@ def contractor_text(c) -> str:
     return re.sub(r"\n{3,}", "\n\n", _fill(T.CONTRACTOR, v)).strip()
 
 
+def training_rate(c) -> Decimal:
+    """Price per trainee a month on this contract: its own, else the standard StaffShield price in Settings."""
+    if c.training_rate is not None:
+        return c.training_rate
+    from apps.integrations import staffshield
+    return staffshield.seat_price()
+
+
+def has_training(c) -> bool:
+    return c.type == "Training" or (c.type == "Managed" and c.training)
+
+
+def training_text(c) -> str:
+    v = base_values(c)
+    if c.include_msa:
+        msa, lim = " The Master Services Agreement that follows is part of it; one signature covers both.", ""
+    elif c.msa_id:
+        msa, lim = " It is made under the Master Services Agreement between the parties.", ""
+    else:
+        msa = ""
+        lim = ("\n- Our total liability under this Agreement is limited to the fees you paid us under it in the 12 months before the claim. "
+               "Neither party is liable for lost profits, lost data or other indirect losses.")
+    rate = _money(training_rate(c))
+    renew = c.renewal_months or c.term_months
+    v.update({"msa_line": msa, "limits": lim, "work": "\n".join(_notes(c)), "start_text": _start(c), "rate": rate,
+              "term_line": f"Initial term: {_span(c.term_months)}." if c.term_months else "This Agreement runs month to month.",
+              "renewal_line": (f"Renewal: it renews automatically for successive terms of {_span(renew)}. To stop a renewal, either party gives written notice at least {c.notice_days} days before the current term ends."
+                               if c.term_months and c.auto_renew else f"Either party may end it with {c.notice_days} days' written notice."
+                               if not c.term_months else f"It ends at the end of the initial term unless both parties agree to renew. Either party gives {c.notice_days} days' written notice of its plans."),
+              "early_line": (f"If you cancel before the end of the term, you owe the remaining contract amount: {rate} for each trainee on your roster on the cancellation date, "
+                             "for every month left in the term then running, due in one payment on the cancellation date. The only exception is where you end it because of a material breach by us that we did not fix."
+                             if c.term_months else "Because this Agreement runs month to month, there is no early-termination charge. You pay through the end of the notice period.")})
+    return re.sub(r"\n{3,}", "\n\n", _fill(T.TRAINING, v)).strip()
+
+
 def exhibit_text(c) -> str:
     """Exhibit A: what this one client gets that the standard terms don't. Empty when there is nothing special."""
     items = [f"- {ln.strip().lstrip('-•').strip()}" for ln in (c.exhibit or "").splitlines() if ln.strip()]
@@ -374,6 +412,10 @@ def build(c, save=True):
         c.monthly_rate = None
     elif c.type == "WISP":
         c.scope, c.terms, c.monthly_rate = "", wisp_text(c), None
+    elif c.type == "Training":
+        c.scope = training_text(c)
+        c.terms = msa_text(c) if c.include_msa else ""
+        c.monthly_rate = None   # billed by the number of trainees each month
     elif c.type == "BAA":
         c.scope, c.terms = "", baa_text(c)
         c.monthly_rate = None
@@ -399,7 +441,7 @@ def build(c, save=True):
                 c.end_date = date(c.start_date.year + y, m + 1, c.start_date.day) - __import__("datetime").timedelta(days=1)
             except ValueError:  # e.g. the 31st of a shorter month
                 c.end_date = date(c.start_date.year + y, m + 1, 28)
-    if c.type in ("MSA", "Managed", "Break/fix", "One-time", "WISP"):  # same list as contract_views.EXHIBIT_KINDS
+    if c.type in ("MSA", "Managed", "Break/fix", "One-time", "WISP", "Training"):  # same list as contract_views.EXHIBIT_KINDS
         ex = exhibit_text(c)
         if ex and c.terms:   # always the last thing in the document
             c.terms += "\n\n" + ex
@@ -444,9 +486,15 @@ def _client_changes(c) -> dict:
 
 def setup_steps(c) -> list[str]:
     """Plain-words list of what "Set up billing and the account" will still do for this contract."""
-    if c.type not in ("Managed", "Break/fix", "One-time") or not c.built:
+    if c.type not in ("Managed", "Break/fix", "One-time", "Training") or not c.built:
         return []
     out = []
+    if has_training(c):
+        from apps.integrations.models import StaffShieldLink
+        link = StaffShieldLink.objects.filter(client=c.client).first()
+        if link is None or not link.enabled or link.seat_price != training_rate(c):
+            out.append(f"Put the client on StaffShield training at {_money(training_rate(c))} per trainee a month" if link is None or not link.enabled
+                       else f"Set their StaffShield price to {_money(training_rate(c))} per trainee a month")
     if c.type == "Managed" and not c.recurring_id and monthly_total(c) > 0:
         out.append(f"Start the monthly recurring invoice ({_money(monthly_total(c))}, billed on the 1st)")
     if not c.setup_invoice_id:
@@ -470,6 +518,23 @@ def setup_account(c, user=None, prorate=False) -> list[str]:
     done = []
     ch = _client_changes(c)
     made = create_billing(c, user, prorate=prorate)
+    if has_training(c):
+        from apps.integrations import staffshield
+        from apps.integrations.models import StaffShieldLink
+        rate = training_rate(c)
+        try:
+            link = StaffShieldLink.objects.filter(client=c.client, enabled=True).first()
+            if link is None:
+                if not staffshield.configured():
+                    raise staffshield.StaffShieldError("StaffShield isn't connected yet (Settings › StaffShield training)")
+                link = staffshield.add(c.client, user)
+                done.append("client put on StaffShield training")
+            if link.seat_price != rate:
+                link.seat_price = rate
+                link.save(update_fields=["seat_price"])
+                done.append(f"StaffShield price set to {_money(rate)} per trainee a month")
+        except staffshield.StaffShieldError as e:
+            done.append(f"StaffShield NOT set up: {e}")
     if made.get("recurring"):
         r = made["recurring"]
         done.append(f"recurring invoice of ${r.total:,.2f} a month, first one on {r.next_run:%b %-d, %Y}")

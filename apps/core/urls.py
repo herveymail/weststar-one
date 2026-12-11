@@ -136,6 +136,7 @@ urlpatterns = [
     path("backups/", iv.backups, name="backups"),
     path("staffshield/", ssv.go, name="staffshield_go"),
     path("clients/<int:pk>/staffshield/", ssv.client_action, name="staffshield_client"),
+    path("clients/<int:pk>/staffshield/people/", ssv.trainees, name="staffshield_people"),
     path("backups/sync/", iv.backups_sync, name="backups_sync"),
     path("backups/test/", iv.backups_test, name="backups_test"),
     path("backups/companies/", iv.backups_companies, name="backups_companies"),

@@ -535,3 +535,44 @@ On the systems covered by the Firm's services Schedule, Service Provider will:
 - This Agreement is governed by the laws of the State of {state}. Any dispute will be heard in {county} County, {state}.
 - Changes must be in writing and signed by both parties. Electronic signatures count as originals.
 """
+
+
+# StaffShield security awareness training on its own, billed per trainee.
+TRAINING = """## Security Awareness Training Agreement
+This Agreement is between {company} and {client} for online security awareness training for {client}'s staff, delivered through {company}'s StaffShield training system.{msa_line}
+
+## 1. What we provide
+- Online security awareness courses for the people on your training roster ("trainees"), each with their own sign-in link.
+- Tracking of who has started and finished, reminders to people who have not finished, and a certificate for each person who completes a course.
+- Progress reports for the manager you name, and a training record you can show an insurer or auditor.
+{work}
+
+## 2. What you do
+- Give us the names and work email addresses of the staff to be trained, and tell us when people join or leave.
+- Give your staff the time to take the training, and name a manager who receives the progress reports.
+- A person stays a trainee, and is billed, until you tell us to remove them.
+
+## 3. Term
+- Start date: {start_text}.
+- {term_line}
+- {renewal_line}
+
+## 4. Fees
+- {rate} per trainee, per month.
+- Each month we bill for the number of trainees on your roster. Adding or removing people changes the next invoice.
+- Invoices are due {net_terms_text}.
+- {late_policy}
+
+## 5. Training records
+- Trainee names, email addresses, progress and scores are kept in StaffShield and are used only to deliver and report on the training.
+- The training records are yours. We give you a copy on request, and when this Agreement ends.
+
+## 6. What training can and cannot do
+- Training lowers the chance that someone is fooled by a scam email, a fake sign-in page or a similar attack. It cannot prevent every incident, and we do not guarantee that it will.
+- A certificate shows that a person completed a course. It is not legal advice and does not by itself make your business compliant with any law or standard.
+
+## 7. Ending
+- {early_line}
+- When this Agreement ends, trainee access stops and we give you your training records.{limits}
+- This Agreement is governed by the laws of the State of {state}. Any dispute will be heard in {county} County, {state}.
+"""

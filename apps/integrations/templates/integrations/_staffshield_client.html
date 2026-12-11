@@ -21,6 +21,7 @@
   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
     <h2 class="grow" style="margin:0">StaffShield training</h2>
     {% if ss_can_open %}<a class="btn primary" href="/staffshield/?client={{ c.pk }}" target="_blank" rel="noopener">Open in StaffShield</a>{% endif %}
+    {% if ss_can_open or ss_can_manage %}<a class="btn" href="/clients/{{ c.pk }}/staffshield/people/">{% icon "plus" 16 %}Add contacts as trainees</a>{% endif %}
     {% if ss_can_manage %}<form method="post" action="/clients/{{ c.pk }}/staffshield/">{% csrf_token %}<input type="hidden" name="action" value="refresh"><button class="btn small">Refresh</button></form>
     <form method="post" action="/clients/{{ c.pk }}/staffshield/">{% csrf_token %}<input type="hidden" name="action" value="remove"><button class="btn small danger" data-confirm="Remove {{ c.name }} from StaffShield? Its training stops taking new people and it's no longer billed. Training history and certificates stay in StaffShield.">Remove</button></form>{% endif %}
   </div>

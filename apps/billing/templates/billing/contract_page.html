@@ -43,7 +43,7 @@
       </dl>
       {% for label, amt in price_lines %}{% if forloop.first %}<div class="small muted" style="margin-top:4px">Price breakdown</div>{% endif %}<div class="small" style="display:flex;gap:8px"><span style="flex:1">{{ label }}</span><span>{{ amt|dollars }}</span></div>{% endfor %}
     </section>
-    {% if c.built and c.type == "Managed" or c.built and c.type == "Break/fix" or c.built and c.type == "One-time" %}<section class="card pad stack" style="gap:8px"><h2>Billing &amp; account</h2>
+    {% if c.built and c.type == "Managed" or c.built and c.type == "Break/fix" or c.built and c.type == "One-time" or c.built and c.type == "Training" %}<section class="card pad stack" style="gap:8px"><h2>Billing &amp; account</h2>
       {% if c.recurring %}<div class="small">Recurring invoice: <a href="/m/recurring/?open_form=/m/recurring/{{ c.recurring.pk }}/">{{ c.recurring.name }}</a> · {{ c.recurring.total|dollars }} a month · next {{ c.recurring.next_run|date:"M j, Y" }} · {{ c.recurring.status }}</div>{% endif %}
       {% if c.setup_invoice %}<div class="small">{% if c.type == "One-time" %}Invoice for the job{% else %}First invoice{% endif %}: <a href="/billing/invoice/{{ c.setup_invoice.pk }}/">{{ c.setup_invoice.number }}</a> · {{ c.setup_invoice.total|dollars }} · {{ c.setup_invoice.status }}</div>{% endif %}
       {% if setup_steps %}

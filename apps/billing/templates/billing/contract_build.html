@@ -12,11 +12,11 @@
     <h2>What and who</h2>
     <div class="form-grid">
       <div class="field"><label for="{{ form.kind.id_for_label }}">Kind of agreement</label>{{ form.kind }}
-        <span class="help">MSA = the general terms, signed once per client. Managed and break/fix contracts list the services and prices. One-time support is for a single job. A BAA is for clients covered by HIPAA. A WISP agreement is for CPAs and tax preparers. An NDA keeps both sides' information private. A contractor agreement is for an outside tech who works on our clients.</span></div>
-      <div class="field"><label for="{{ form.client.id_for_label }}"><span data-only="Managed Break/fix One-time MSA BAA WISP NDA">Client *</span><span data-only="Contractor">Contractor *</span></label>{{ form.client }}{{ form.client.errors }}<span class="help" data-only="Contractor">Add the contractor under Clients first, with the type set to Contractor and a main contact with their email. They will not show up in the billing check.</span></div>
+        <span class="help">MSA = the general terms, signed once per client. Managed and break/fix contracts list the services and prices. One-time support is for a single job. A BAA is for clients covered by HIPAA. A WISP agreement is for CPAs and tax preparers. Security training only is for a client who just wants StaffShield. An NDA keeps both sides' information private. A contractor agreement is for an outside tech who works on our clients.</span></div>
+      <div class="field"><label for="{{ form.client.id_for_label }}"><span data-only="Managed Break/fix One-time MSA BAA WISP Training NDA">Client *</span><span data-only="Contractor">Contractor *</span></label>{{ form.client }}{{ form.client.errors }}<span class="help" data-only="Contractor">Add the contractor under Clients first, with the type set to Contractor and a main contact with their email. They will not show up in the billing check.</span></div>
       <div class="field wide"><label for="{{ form.name.id_for_label }}">Name</label>{{ form.name }}<span class="help">Leave blank and it's named for you.</span></div>
       <div class="field"><label for="{{ form.start_date.id_for_label }}">Start date</label>{{ form.start_date }}<span class="help">Blank = the day it is signed.</span></div>
-      <div class="field" data-only="Managed Break/fix MSA BAA Contractor"><label for="{{ form.notice_days.id_for_label }}">Notice to cancel (days)</label>{{ form.notice_days }}{{ form.notice_days.errors }}</div>
+      <div class="field" data-only="Managed Break/fix MSA BAA Contractor Training"><label for="{{ form.notice_days.id_for_label }}">Notice to cancel (days)</label>{{ form.notice_days }}{{ form.notice_days.errors }}</div>
     </div>
   </section>
 
@@ -43,19 +43,19 @@
     </div>
   </section>
 
-  <section class="card pad stack" data-only="Managed Break/fix One-time">
+  <section class="card pad stack" data-only="Managed Break/fix One-time Training">
     <h2>The MSA</h2>
     <label class="check">{{ form.include_msa }}<span><b>Attach the MSA terms to this contract</b> — the client signs once and it covers both. Best for a new client.</span></label>
     <div class="field" style="max-width:520px"><label for="{{ form.msa.id_for_label }}">Or put it under an MSA this client already has</label>{{ form.msa }}
       <span class="help">Only MSAs for the client picked above are listed. Save once to refresh the list after changing the client.</span></div>
   </section>
 
-  <section class="card pad stack" data-only="Managed">
+  <section class="card pad stack" data-only="Managed Training">
     <h2>Term</h2>
     <div class="form-grid">
       <div class="field"><label for="{{ form.term_months.id_for_label }}">Initial term (months)</label>{{ form.term_months }}<span class="help">Blank or 0 = month to month.</span></div>
       <div class="field"><label for="{{ form.renewal_months.id_for_label }}">Renewal term (months)</label>{{ form.renewal_months }}<span class="help">Blank = same as the initial term.</span></div>
-      <div class="field"><label for="{{ form.increase_pct.id_for_label }}">Price increase at renewal (%)</label>{{ form.increase_pct }}{{ form.increase_pct.errors }}</div>
+      <div class="field" data-only="Managed"><label for="{{ form.increase_pct.id_for_label }}">Price increase at renewal (%)</label>{{ form.increase_pct }}{{ form.increase_pct.errors }}</div>
       <div class="field"><label class="check" style="margin-top:22px">{{ form.auto_renew }}<span>Renews automatically</span></label></div>
     </div>
   </section>
@@ -69,7 +69,7 @@
     <p class="help" style="margin:0">Need another option in this list every time? Add it in Settings › Contract defaults › Extra services.</p>
   </section>
 
-  <section class="card pad stack" data-only="Managed Break/fix One-time MSA WISP">
+  <section class="card pad stack" data-only="Managed Break/fix One-time MSA WISP Training">
     <h2>Exhibit A: special terms for this client</h2>
     <p class="muted" style="margin:0">Only for things this client gets that our standard contract does not give. Each line becomes a term in an exhibit at the end of the agreement, and the exhibit wins wherever it differs from the standard wording. Leave it empty for a standard contract.</p>
     <div class="field"><label for="{{ form.exhibit.id_for_label }}">Special terms (one per line)</label>{{ form.exhibit }}{{ form.exhibit.errors }}
@@ -110,6 +110,17 @@
     <h2>What is not covered</h2>
     <ul class="small muted" style="margin:0;padding-left:18px">{% for x in exclusions %}<li>{{ x }}</li>{% endfor %}</ul>
     <div class="field"><label for="{{ form.exclusions.id_for_label }}">Add more exclusions (one per line)</label>{{ form.exclusions }}</div>
+  </section>
+  <section class="card pad stack" data-only="Managed Training">
+    <h2>StaffShield security training</h2>
+    <p class="muted" style="margin:0" data-only="Managed">Tick this to sell security awareness training with this contract. It is billed per trainee on top of the monthly fee, for however many of their staff are on the training roster each month.</p>
+    <p class="muted" style="margin:0" data-only="Training">An agreement for StaffShield security awareness training by itself, billed per trainee each month for however many of their staff are on the training roster.</p>
+    <div class="form-grid">
+      <div class="field" data-only="Managed"><label class="check" style="margin-top:22px">{{ form.training }}<span>Include StaffShield training</span></label></div>
+      <div class="field"><label for="{{ form.training_rate.id_for_label }}">Price per trainee, per month ($)</label>{{ form.training_rate }}{{ form.training_rate.errors }}<span class="help">Blank uses the standard price{% if ss_price %} (${{ ss_price }}){% endif %} from Settings › StaffShield training.</span></div>
+      <div class="field wide" data-only="Training"><label for="tr-notes">Anything to add about the training (one per line)</label><textarea id="tr-notes" class="textarea" rows="2" data-mirror="{{ form.service_notes.id_for_label }}" data-kinds="Training" placeholder="Yearly refresher course for all staff"></textarea></div>
+    </div>
+    <p class="small muted" style="margin:0">After the client signs, <b>Set up billing &amp; account</b> on the contract puts them on StaffShield at this price. Then add their people from the client's Training tab.</p>
   </section>
   <section class="card pad stack" data-only="WISP">
     <h2>About the WISP agreement</h2>

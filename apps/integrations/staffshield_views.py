@@ -113,11 +113,52 @@ def settings_page(request):
 def training_context(request, client) -> dict:
     """For the client's Training tab."""
     link = StaffShieldLink.objects.filter(client=client).first()
-    price = ss.seat_price()
+    price = ss.price_for(link)
     return {"ss_configured": ss.configured(), "ss_link": link, "ss_can_manage": can_manage_clients(request.user),
             "ss_can_open": ss.role_for(request.user) is not None, "ss_price": price,
             "ss_monthly": (price * link.seats).quantize(Decimal("0.01")) if link else None, "ss_active": ss.wanted_active(client),
             "ss_pct": round(link.completed / link.learners * 100) if link and link.learners else 0}
+
+
+@login_required
+def trainees(request, pk):
+    """Pick a client's contacts and send them to StaffShield as people to train."""
+    from apps.crm.models import Contact
+    client = get_object_or_404(Client, pk=pk)
+    if not can_manage_clients(request.user) and ss.role_for(request.user) is None:
+        raise PermissionDenied
+    link = StaffShieldLink.objects.filter(client=client, enabled=True, ss_client_id__isnull=False).first()
+    back = f"/clients/{client.pk}/?tab=Training"
+    if link is None or not ss.configured():
+        messages.error(request, f"Add {client.name} to StaffShield first.")
+        return redirect(back)
+    contacts = [c for c in Contact.objects.filter(client=client, archived_at__isnull=True).order_by("name") if (c.email or "").strip()]
+    try:
+        rosters = ss.open_enrollments(link)
+        course_list = [] if rosters and request.method == "GET" else ss.courses()
+    except ss.StaffShieldError as e:
+        messages.error(request, str(e))
+        return redirect(back)
+    if request.method == "POST":
+        picked = {int(x) for x in request.POST.getlist("contact") if x.isdigit()}
+        people = [{"name": c.name or c.email, "email": c.email.strip()} for c in contacts if c.pk in picked]
+        roster = request.POST.get("roster", "")
+        try:
+            out = ss.add_trainees(link, people, send_emails=bool(request.POST.get("send_emails")),
+                                  enrollment_id=int(roster) if roster.isdigit() and int(roster) in {r["id"] for r in rosters} else None,
+                                  course_keys=[k for k in request.POST.getlist("course") if k in {c["key"] for c in course_list}],
+                                  due_date=request.POST.get("due_date", "").strip())
+        except ss.StaffShieldError as e:
+            messages.error(request, str(e))
+            return redirect(f"/clients/{client.pk}/staffshield/people/")
+        audit(request, "staffshield_trainees", "clients", client.pk, f"{out['added']} contact(s) added to StaffShield training for {client.name}", area="clients")
+        msg = f"{out['added']} added to StaffShield training" + (f", {out['already']} already on it" if out["already"] else "")
+        if out["invalid"]:
+            msg += f"; {len(out['invalid'])} could not be added (check their email addresses)"
+        messages.success(request, msg + ". Each one is a billed trainee from the next invoice.")
+        return redirect(back)
+    return render(request, "integrations/staffshield_people.html", {"c": client, "contacts": contacts, "rosters": rosters, "courses": course_list,
+                                                                    "price": ss.price_for(link), "seats": link.seats})
 
 
 @login_required

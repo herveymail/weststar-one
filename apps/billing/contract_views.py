@@ -27,7 +27,7 @@ from .models import Contract, contract_link
 
 
 KIND_NAMES = {"MSA": "Master Services Agreement", "Managed": "Managed Services Agreement", "Break/fix": "Break/Fix Services Agreement",
-              "One-time": "One-Time Support Agreement", "BAA": "Business Associate Agreement", "WISP": "Information Security Agreement (WISP)", "NDA": "Mutual Non-Disclosure Agreement",
+              "One-time": "One-Time Support Agreement", "BAA": "Business Associate Agreement", "WISP": "Information Security Agreement (WISP)", "Training": "Security Awareness Training Agreement", "NDA": "Mutual Non-Disclosure Agreement",
               "Contractor": "Independent Contractor Agreement"}
 
 
@@ -35,7 +35,8 @@ class BuildForm(forms.ModelForm):
     kind = forms.ChoiceField(choices=[("Managed", "Managed services (MSP) contract"), ("Break/fix", "Break/fix contract (hourly, on request)"),
                                       ("One-time", "One-time support (a single job)"), ("MSA", "Master Services Agreement (MSA) only"),
                                       ("BAA", "Business Associate Agreement (BAA, for HIPAA clients)"),
-                                      ("WISP", "Information security agreement (WISP, for CPAs and tax preparers)"), ("NDA", "Non-disclosure agreement (NDA)"),
+                                      ("WISP", "Information security agreement (WISP, for CPAs and tax preparers)"),
+                                      ("Training", "Security training only (StaffShield, per trainee)"), ("NDA", "Non-disclosure agreement (NDA)"),
                                       ("Contractor", "Contractor agreement (protects our clients)")])
     services = forms.MultipleChoiceField(choices=[], required=False, widget=forms.CheckboxSelectMultiple)
 
@@ -43,7 +44,7 @@ class BuildForm(forms.ModelForm):
         model = Contract
         fields = ["client", "name", "start_date", "term_months", "renewal_months", "auto_renew", "notice_days", "increase_pct", "include_msa", "msa",
                   "users", "user_rate", "workstations", "workstation_rate", "servers", "server_rate", "flat_fee", "setup_fee", "included_hours",
-                  "overage_rate", "after_hours_rate", "trip_fee", "service_notes", "extra_charges", "exclusions", "exhibit", "discount_kind", "discount_value", "discount_note", "our_signer", "our_title"]
+                  "overage_rate", "after_hours_rate", "trip_fee", "service_notes", "extra_charges", "exclusions", "exhibit", "training", "training_rate", "discount_kind", "discount_value", "discount_note", "our_signer", "our_title"]
         widgets = {"start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "service_notes": forms.Textarea(attrs={"rows": 3}),
                    "exclusions": forms.Textarea(attrs={"rows": 3}), "exhibit": forms.Textarea(attrs={"rows": 4})}
 
@@ -93,6 +94,17 @@ class BuildForm(forms.ModelForm):
                 self.add_error("term_months", "The longest this can be is 24 months (2 years).")
             d["term_months"] = m or (24 if kind == "Contractor" else 36)
             d["auto_renew"] = False
+        if kind == "Training" or (kind == "Managed" and d.get("training")):
+            from apps.integrations import staffshield
+            rate = d.get("training_rate")
+            if rate is not None and rate <= 0:
+                self.add_error("training_rate", "Type a price above zero, or leave it blank to use the standard price.")
+            elif rate is None and staffshield.seat_price() <= 0:
+                self.add_error("training_rate", "Type the price per trainee (no standard price is set in Settings › StaffShield training).")
+        if kind not in ("Managed", "Training"):
+            d["training"], d["training_rate"] = False, None
+        if kind == "Training":
+            d["training"] = True
         d["discount_kind"] = d.get("discount_kind") or "percent"
         dv = d.get("discount_value")
         if dv is not None and (dv < 0 or (d.get("discount_kind") == "percent" and dv > 100)):
@@ -173,12 +185,12 @@ def build(request, pk=None):
         if quote:
             init.update(_from_quote(quote))
         form = BuildForm(instance=c, initial=init, user=request.user)
-    return render(request, "billing/contract_build.html", {"form": form, "c": c, "quote": quote,                                                            "services": [(k, n, d.replace("{unlimited}", "Unlimited r")) for k, n, d in T.all_services()], "exclusions": [x.replace("{project_hours}", Setting.get("legal.project_hours", "") or "4") for x in T.EXCLUSIONS]},
+    return render(request, "billing/contract_build.html", {"form": form, "c": c, "quote": quote, "ss_price": __import__("apps.integrations.staffshield", fromlist=["seat_price"]).seat_price() or "",                                                            "services": [(k, n, d.replace("{unlimited}", "Unlimited r")) for k, n, d in T.all_services()], "exclusions": [x.replace("{project_hours}", Setting.get("legal.project_hours", "") or "4") for x in T.EXCLUSIONS]},
                   status=422 if request.method == "POST" else 200)
 
 
 DOC_TITLES = dict(KIND_NAMES)
-EXHIBIT_KINDS = ("MSA", "Managed", "Break/fix", "One-time", "WISP")
+EXHIBIT_KINDS = ("MSA", "Managed", "Break/fix", "One-time", "WISP", "Training")
 
 
 class _Part(SafeString):
@@ -215,6 +227,12 @@ def _summary(c) -> list:
 
     def hours(v):
         return f"{float(v):g}"
+    if c.type == "Training" and c.built:
+        out = [("Price", f"{money(builder.training_rate(c))} per trainee a month"), ("Billed for", "People on the training roster"),
+               ("Starts", f"{c.start_date:%B %-d, %Y}" if c.start_date else "On signing")]
+        if c.term_months:
+            out += [("Initial term", f"{c.term_months} months"), ("If cancelled early", "Rest of the term is due")]
+        return out + [("Notice to cancel", f"{c.notice_days} days")]
     if c.type == "WISP" and c.built:
         return [("Covers", "Your clients' tax and financial information"), ("We report a security event within", f"{Setting.get('legal.wisp_notice_hours', '') or '72'} hours"),
                 ("Lasts", "As long as we provide services"), ("Protection of the information", "No end date")]
@@ -243,6 +261,8 @@ def _summary(c) -> list:
     if c.type == "Managed":
         if c.monthly_rate:
             out.append(("Monthly fee", money(c.monthly_rate)))
+        if c.built and c.training:
+            out.append(("Security training", f"{money(builder.training_rate(c))} per trainee a month"))
         if c.built and builder.discount_amount(c, builder.list_total(c)):
             out.append(("Discount", f"{money(builder.discount_amount(c, builder.list_total(c)))} off each month"))
         if c.built and c.term_months:
@@ -330,7 +350,7 @@ def page(request, pk):
     from . import drive_backup
     return render(request, "billing/contract_page.html", {**doc_context(c), "drive_on": drive_backup.enabled(), "link": contract_link(c) if c.status != "Cancelled" else "",
                                                           "kind_name": KIND_NAMES.get(c.type, c.type),
-                                                          "can_bill": c.type in ("Managed", "Break/fix", "One-time") and c.built and c.status == "Active" and can(request.user, "billing", "edit"),
+                                                          "can_bill": c.type in ("Managed", "Break/fix", "One-time", "Training") and c.built and c.status == "Active" and can(request.user, "billing", "edit"),
                                                           "setup_steps": builder.setup_steps(c), "first_part": builder.first_month_part(c) if c.type == "Managed" and not c.recurring_id and not c.setup_invoice_id else None,
                                                           "can_exhibit": c.built and c.type in EXHIBIT_KINDS, "can_edit": can(request.user, "billing", "edit"), "editable": not c.signed and c.status in ("Draft", "Sent"),
                                                           "schedules": c.schedules.filter(archived_at__isnull=True) if c.type == "MSA" else []})
@@ -358,7 +378,7 @@ def billing(request, pk):
     if request.method != "POST" or not can(request.user, "billing", "edit"):
         raise PermissionDenied
     c = get_object_or_404(Contract.objects.select_related("client"), pk=pk, archived_at__isnull=True)
-    if c.type not in ("Managed", "Break/fix", "One-time") or not c.built or c.status != "Active":
+    if c.type not in ("Managed", "Break/fix", "One-time", "Training") or not c.built or c.status != "Active":
         messages.error(request, "Billing is set up once the contract is signed and active.")
         return redirect(f"/billing/contract/{c.pk}/")
     done = builder.setup_account(c, request.user, prorate=bool(request.POST.get("prorate")))
